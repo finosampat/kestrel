@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --kestrel-navy: #0B1220;
+    --kestrel-surface: #111A2E;
+    --kestrel-border: #1E2B45;
+    --kestrel-teal: #00D4AA;
+    --kestrel-silver: #AAB7C4;
+    --kestrel-bullish: #16C784;
+    --kestrel-bearish: #EA3943;
+    --kestrel-amber: #F0B44D;
+  }
+
+  body {
+    background-color: var(--kestrel-navy);
+    color: #e6edf5;
+    margin: 0;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B1220;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1E2B45;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2C3E60;
+}
