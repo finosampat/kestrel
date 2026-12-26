@@ -1,0 +1,103 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kestrel-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kestrel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kestrel_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-kestrel}
+    ports:
+      - "5432:5432"
+    volumes:
+      - kestrel_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kestrel} -d ${POSTGRES_DB:-kestrel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: kestrel-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: kestrel-api
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+asyncpg://kestrel:kestrel_dev@postgres:5432/kestrel
+      DATABASE_URL_SYNC: postgresql+psycopg://kestrel:kestrel_dev@postgres:5432/kestrel
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  worker:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: kestrel-worker
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+asyncpg://kestrel:kestrel_dev@postgres:5432/kestrel
+      DATABASE_URL_SYNC: postgresql+psycopg://kestrel:kestrel_dev@postgres:5432/kestrel
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      api:
+        condition: service_healthy
+    command: python -m app.workers.worker
+
+  scheduler:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: kestrel-scheduler
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+asyncpg://kestrel:kestrel_dev@postgres:5432/kestrel
+      DATABASE_URL_SYNC: postgresql+psycopg://kestrel:kestrel_dev@postgres:5432/kestrel
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      api:
+        condition: service_healthy
+    command: python -m app.workers.scheduler
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: kestrel-web
+    environment:
+      VITE_API_URL: http://localhost:8000/api/v1
+      VITE_WS_URL: ws://localhost:8000/api/v1/ws/market
+    ports:
+      - "5173:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  kestrel_pgdata:
