@@ -203,9 +203,18 @@ async def seed_core_simulated_bars(
 
 
 async def run_initial_seed(db: AsyncSession) -> None:
+    from app.services.pattern_service import scan_symbol_timeframe, seed_candlestick_patterns
+
     user = await seed_demo_user(db)
     symbols = await seed_sp500_symbols(db)
     sources = await seed_data_sources(db)
     await seed_default_watchlist(db, user, symbols)
     await seed_core_simulated_bars(db, symbols, sources["simulated_deterministic"])
+    await seed_candlestick_patterns(db)
     await db.commit()
+
+    # Pre-scan core tickers on 1d so markers, detections, and signals are live on first load
+    for ticker in CORE_SIMULATED_TICKERS:
+        sym = symbols.get(ticker)
+        if sym is not None:
+            await scan_symbol_timeframe(db, sym, timeframe="1d", limit=180)

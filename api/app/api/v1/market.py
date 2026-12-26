@@ -106,6 +106,9 @@ async def get_market_indicators(
     limit: int = Query(default=180, ge=20, le=500),
     db: AsyncSession = Depends(get_db),
 ) -> MarketIndicatorsResponse:
+    from app.engines.indicators import compute_indicators
+    from app.schemas.market import IndicatorPointOut
+
     if timeframe not in SUPPORTED_TIMEFRAMES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -114,14 +117,38 @@ async def get_market_indicators(
     sym = await get_symbol_by_ticker(db, symbol)
     if sym is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Symbol not found")
-    _bars, source = await fetch_or_ingest_bars(db, sym, timeframe=timeframe, limit=limit)
+    bars, source = await fetch_or_ingest_bars(db, sym, timeframe=timeframe, limit=limit)
+    rows = compute_indicators(bars)
+    series = [
+        IndicatorPointOut(
+            timestamp=r.timestamp,
+            time=int(r.timestamp.timestamp()),
+            rsi_14=r.rsi_14,
+            macd_line=r.macd_line,
+            macd_signal=r.macd_signal,
+            macd_hist=r.macd_hist,
+            volume_sma_20=r.volume_sma_20,
+            relative_volume=r.relative_volume,
+            vwap=r.vwap,
+            ema_9=r.ema_9,
+            ema_21=r.ema_21,
+            ema_50=r.ema_50,
+            ema_200=r.ema_200,
+            atr_14=r.atr_14,
+            bb_upper=r.bb_upper,
+            bb_middle=r.bb_middle,
+            bb_lower=r.bb_lower,
+            adx_14=r.adx_14,
+        )
+        for r in rows
+    ]
     return MarketIndicatorsResponse(
         symbol=sym.ticker,
         timeframe=timeframe,
         source_code=source.code,
         is_simulated=source.is_simulated,
-        latest=None,
-        series=[],
+        latest=series[-1] if series else None,
+        series=series,
     )
 
 

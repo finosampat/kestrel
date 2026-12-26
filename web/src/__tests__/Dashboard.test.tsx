@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TopBar } from "@/components/layout/TopBar";
 import { IndicatorStrip } from "@/components/dashboard/IndicatorStrip";
 import { WatchlistSidebar } from "@/components/dashboard/WatchlistSidebar";
+import { RightAnalysisPanel } from "@/components/dashboard/RightAnalysisPanel";
 
 describe("KESTREL Dashboard Components", () => {
   it("renders KESTREL wordmark, tagline, and SIMULATED DATA badge", () => {
@@ -86,5 +87,97 @@ describe("KESTREL Dashboard Components", () => {
     expect(screen.getByText("AAPL")).toBeInTheDocument();
     expect(screen.getByText("Core Tech 7")).toBeInTheDocument();
     expect(screen.getByText("1d")).toBeInTheDocument();
+  });
+
+  it("renders Phase 2 signals, detection history, and immutable pattern rules tabs", () => {
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <RightAnalysisPanel
+          symbol="AAPL"
+          signals={[
+            {
+              id: 1,
+              symbol: "AAPL",
+              timeframe: "1d",
+              signal_timestamp: "2026-12-24T21:00:00Z",
+              time: 1798146000,
+              direction: "bullish",
+              status: "active",
+              entry_price: 228.5,
+              stop_loss: 223.0,
+              target_price: 239.5,
+              risk_reward: 2.0,
+              confidence: 0.78,
+              pattern_slug: "hammer",
+              pattern_name: "Hammer",
+              rationale: {},
+              is_simulated: true,
+              source_code: "simulated_deterministic",
+            },
+          ]}
+          detections={[
+            {
+              id: 10,
+              symbol: "AAPL",
+              pattern_slug: "hammer",
+              pattern_name: "Hammer",
+              category: "reversal",
+              direction: "bullish",
+              timeframe: "1d",
+              candle_timestamp: "2026-12-24T21:00:00Z",
+              time: 1798146000,
+              confidence: 0.75,
+              rule_version_id: 1,
+              rule_version_number: 1,
+              metrics: {},
+              is_simulated: true,
+              source_code: "simulated_deterministic",
+            },
+          ]}
+          latestIndicator={{
+            timestamp: "2026-12-24T21:00:00Z",
+            time: 1798146000,
+            ema_9: 227.1,
+            ema_21: 225.4,
+            rsi_14: 54.2,
+          }}
+          rules={[
+            {
+              id: 1,
+              pattern_id: 1,
+              pattern_slug: "hammer",
+              pattern_name: "Hammer",
+              direction: "bullish",
+              category: "reversal",
+              candle_count: 1,
+              name: "Hammer Rule",
+              is_enabled: true,
+              active_version_id: 1,
+              active_version: {
+                id: 1,
+                rule_id: 1,
+                version_number: 1,
+                parameters: { min_lower_wick_body_ratio: 2.0 },
+                checksum: "abc123",
+                notes: "v1",
+                is_immutable: true,
+                created_at: "2026-12-24T21:00:00Z",
+              },
+              versions: [],
+            },
+          ]}
+          onScan={() => {}}
+          isScanning={false}
+        />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByText("R:R 2.00")).toBeInTheDocument();
+    expect(screen.getByText("BULLISH")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /rules/i }));
+    expect(screen.getByText("Immutable Pattern Rules (1)")).toBeInTheDocument();
+    expect(screen.getByText("Hammer")).toBeInTheDocument();
   });
 });

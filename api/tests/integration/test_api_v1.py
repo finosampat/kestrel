@@ -14,7 +14,15 @@ async def test_health_and_market_status(client):
     status_data = s.json()
     assert status_data["is_simulated"] is True
     assert status_data["provider_code"] == "simulated_deterministic"
-    assert set(status_data["seeded_tickers"]) == {"AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA"}
+    assert set(status_data["seeded_tickers"]) == {
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "AMZN",
+        "GOOGL",
+        "META",
+        "TSLA",
+    }
 
 
 @pytest.mark.asyncio
@@ -60,3 +68,58 @@ async def test_symbols_watchlists_and_bars(client, core_tickers):
     q_data = quotes_resp.json()
     assert q_data["is_simulated"] is True
     assert len(q_data["quotes"]) == 3
+
+
+@pytest.mark.asyncio
+async def test_phase2_indicators_patterns_rules_and_signals(client):
+    # Indicators
+    ind_resp = await client.get("/api/v1/market/indicators?symbol=AAPL&timeframe=1d&limit=180")
+    assert ind_resp.status_code == 200
+    ind_data = ind_resp.json()
+    assert ind_data["is_simulated"] is True
+    assert ind_data["latest"] is not None
+    assert ind_data["latest"]["rsi_14"] is not None
+    assert ind_data["latest"]["ema_9"] is not None
+    assert ind_data["latest"]["atr_14"] is not None
+
+    # All 27 patterns seeded
+    pat_resp = await client.get("/api/v1/patterns")
+    assert pat_resp.status_code == 200
+    patterns = pat_resp.json()
+    assert len(patterns) == 27
+
+    # Immutable rule versioning
+    rules_resp = await client.get("/api/v1/patterns/rules")
+    assert rules_resp.status_code == 200
+    rules = rules_resp.json()
+    assert len(rules) == 27
+    first_rule = rules[0]
+    ver_resp = await client.post(
+        f"/api/v1/patterns/rules/{first_rule['id']}/versions",
+        json={
+            "parameters": {**first_rule["active_version"]["parameters"], "custom_note_flag": 1},
+            "notes": "Phase 2 test immutable version",
+        },
+    )
+    assert ver_resp.status_code == 201
+    updated_rule = ver_resp.json()
+    assert updated_rule["active_version"]["version_number"] == 2
+    assert len(updated_rule["versions"]) == 2
+    assert all(v["is_immutable"] for v in updated_rule["versions"])
+
+    # Scan + detections + signals
+    scan_resp = await client.post("/api/v1/patterns/scan?symbol=NVDA&timeframe=1d")
+    assert scan_resp.status_code == 200
+    scan_data = scan_resp.json()
+    assert scan_data["is_simulated"] is True
+    assert scan_data["detections_count"] > 0
+
+    det_resp = await client.get("/api/v1/patterns/detections?symbol=NVDA&timeframe=1d")
+    assert det_resp.status_code == 200
+    assert len(det_resp.json()) > 0
+
+    sig_resp = await client.get("/api/v1/signals?symbol=NVDA&timeframe=1d")
+    assert sig_resp.status_code == 200
+    signals = sig_resp.json()
+    assert len(signals) > 0
+    assert signals[0]["risk_reward"] >= 1.5
