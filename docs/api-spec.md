@@ -64,8 +64,18 @@ All endpoints return JSON with UTC ISO-8601 timestamps. Every market, indicator,
 | `GET` | `/api/v1/backtests/{run_id}` | Full backtest run detail including Train/Val/OOS split metrics, equity curve, and non-guarantee disclaimer |
 | `GET` | `/api/v1/backtests/{run_id}/trades` | List simulated trades for a run (`?symbol=`, `?direction=`, `?split_type=`) |
 
-## 8. Planned Endpoints (Phases 4–6)
+## 8. Learning Dashboard & Strategy Proposals (Phase 4)
 
-- **Phase 4 (Learning Dashboard):** `GET /api/v1/learning/heatmap`, `GET /api/v1/learning/hypothetical-trades`, `GET /api/v1/strategies/proposals`, `POST /api/v1/strategies/proposals/{id}/approve`
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/v1/learning/heatmap` | Conditional performance matrix (`Pattern x 5 Volatility/Trend Regimes`) + KPI strip (`?run_id=`, `?split_type=out_of_sample\|validation\|train\|all`) |
+| `GET` | `/api/v1/learning/hypothetical-trades` | Regime- and R-multiple-enriched hypothetical trades (`?run_id=`, `?split_type=`, `?regime=`, `?pattern_slug=`, `?symbol=`) |
+| `GET` | `/api/v1/strategies/proposals` | List human-in-the-loop strategy proposals (`?status=pending_review\|approved\|rejected\|all`) |
+| `POST` | `/api/v1/strategies/proposals/generate` | Deterministically synthesize evidence-backed strategy proposals from a completed backtest run |
+| `POST` | `/api/v1/strategies/proposals/{proposal_id}/approve` | Approve proposal and create a new immutable `StrategyVersion` applying `proposed_diff` |
+| `POST` | `/api/v1/strategies/proposals/{proposal_id}/reject` | Reject proposal with reviewer rationale |
+
+## 9. Planned Endpoints (Phases 5–6)
+
 - **Phase 5 (ML/LLM):** `GET /api/v1/models`, `POST /api/v1/analysis/explain` (grounded narrative only — never pattern detection)
 - **Phase 6 (Paper Trading):** `GET /api/v1/paper/accounts`, `POST /api/v1/paper/orders`, `GET /api/v1/paper/positions`

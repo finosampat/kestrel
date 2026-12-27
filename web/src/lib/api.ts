@@ -26,6 +26,15 @@ import {
   StrategyItem,
   StrategySchema,
 } from "@/types/backtest";
+import {
+  HypotheticalTrade,
+  HypotheticalTradeSchema,
+  LearningHeatmapResponse,
+  LearningHeatmapSchema,
+  ProposalApproveResponseSchema,
+  StrategyProposal,
+  StrategyProposalSchema,
+} from "@/types/learning";
 import { z } from "zod";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api/v1";
@@ -149,6 +158,59 @@ export const kestrelApi = {
     apiFetch("/backtests", BacktestRunSchema, {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+
+  getLearningHeatmap: (
+    splitType = "out_of_sample",
+    runId?: number
+  ): Promise<LearningHeatmapResponse> => {
+    const runParam = runId !== undefined ? `&run_id=${runId}` : "";
+    return apiFetch(
+      `/learning/heatmap?split_type=${encodeURIComponent(splitType)}${runParam}`,
+      LearningHeatmapSchema
+    );
+  },
+
+  getHypotheticalTrades: (params: {
+    splitType?: string;
+    runId?: number;
+    regime?: string;
+    patternSlug?: string;
+  }): Promise<HypotheticalTrade[]> => {
+    const qs = new URLSearchParams();
+    if (params.splitType) qs.set("split_type", params.splitType);
+    if (params.runId !== undefined) qs.set("run_id", String(params.runId));
+    if (params.regime) qs.set("regime", params.regime);
+    if (params.patternSlug) qs.set("pattern_slug", params.patternSlug);
+    return apiFetch(
+      `/learning/hypothetical-trades?${qs.toString()}`,
+      z.array(HypotheticalTradeSchema)
+    );
+  },
+
+  getStrategyProposals: (statusFilter = "all"): Promise<StrategyProposal[]> => {
+    const qs = statusFilter && statusFilter !== "all" ? `?status=${encodeURIComponent(statusFilter)}` : "";
+    return apiFetch(`/strategies/proposals${qs}`, z.array(StrategyProposalSchema));
+  },
+
+  generateStrategyProposals: (runId?: number): Promise<StrategyProposal[]> => {
+    const qs = runId !== undefined ? `?run_id=${runId}` : "";
+    return apiFetch(`/strategies/proposals/generate${qs}`, z.array(StrategyProposalSchema), {
+      method: "POST",
+    });
+  },
+
+  approveStrategyProposal: (proposalId: number) =>
+    apiFetch(
+      `/strategies/proposals/${proposalId}/approve`,
+      ProposalApproveResponseSchema,
+      { method: "POST" }
+    ),
+
+  rejectStrategyProposal: (proposalId: number, reason = "Rejected during review"): Promise<StrategyProposal> =>
+    apiFetch(`/strategies/proposals/${proposalId}/reject`, StrategyProposalSchema, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
     }),
 
   loginDemo: async () => {

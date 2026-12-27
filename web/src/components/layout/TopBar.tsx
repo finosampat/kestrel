@@ -4,11 +4,13 @@ import { KestrelLogo } from "@/components/layout/KestrelLogo";
 import { Badge } from "@/components/ui/badge";
 import { MarketStatus } from "@/types/market";
 
+export type AppView = "workstation" | "backtesting" | "learning";
+
 interface TopBarProps {
   status?: MarketStatus;
   wsConnected: boolean;
-  activeView?: "workstation" | "backtesting";
-  onNavigate?: (view: "workstation" | "backtesting") => void;
+  activeView?: AppView;
+  onNavigate?: (view: AppView) => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -19,40 +21,30 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const isSimulated = status?.is_simulated ?? true;
 
+  const navBtn = (view: AppView, label: string) => (
+    <button
+      key={view}
+      type="button"
+      onClick={() => onNavigate?.(view)}
+      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+        activeView === view
+          ? "bg-[#162138] text-[#00D4AA] border border-[#00D4AA]/30"
+          : "text-[#AAB7C4] hover:text-slate-100 hover:bg-[#111A2E]"
+      }`}
+    >
+      {label}
+    </button>
+  );
+
   return (
     <header className="flex h-14 items-center justify-between border-b border-[#1E2B45] bg-[#0B1220] px-4">
       <div className="flex items-center gap-5">
         <KestrelLogo />
         <div className="hidden h-5 w-px bg-[#1E2B45] md:block" />
         <nav className="hidden items-center gap-2 md:flex">
-          <button
-            type="button"
-            onClick={() => onNavigate?.("workstation")}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-              activeView === "workstation"
-                ? "bg-[#162138] text-[#00D4AA] border border-[#00D4AA]/30"
-                : "text-[#AAB7C4] hover:text-slate-100 hover:bg-[#111A2E]"
-            }`}
-          >
-            Workstation
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate?.("backtesting")}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-              activeView === "backtesting"
-                ? "bg-[#162138] text-[#00D4AA] border border-[#00D4AA]/30"
-                : "text-[#AAB7C4] hover:text-slate-100 hover:bg-[#111A2E]"
-            }`}
-          >
-            Backtesting
-          </button>
-          <span
-            className="rounded-md px-2.5 py-1 text-xs font-medium text-[#AAB7C4]/60 cursor-not-allowed"
-            title="Scheduled for Phase 4"
-          >
-            Learning (Phase 4)
-          </span>
+          {navBtn("workstation", "Workstation")}
+          {navBtn("backtesting", "Backtesting")}
+          {navBtn("learning", "Learning")}
           <span
             className="rounded-md px-2.5 py-1 text-xs font-medium text-[#AAB7C4]/60 cursor-not-allowed"
             title="Scheduled for Phase 6"

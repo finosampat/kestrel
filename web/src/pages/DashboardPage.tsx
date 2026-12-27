@@ -4,18 +4,35 @@ import { CandlestickChart } from "@/components/chart/CandlestickChart";
 import { IndicatorStrip } from "@/components/dashboard/IndicatorStrip";
 import { RightAnalysisPanel } from "@/components/dashboard/RightAnalysisPanel";
 import { WatchlistSidebar } from "@/components/dashboard/WatchlistSidebar";
-import { TopBar } from "@/components/layout/TopBar";
+import { AppView, TopBar } from "@/components/layout/TopBar";
 import { Badge } from "@/components/ui/badge";
 import { BacktestPage } from "@/pages/BacktestPage";
+import { LearningPage } from "@/pages/LearningPage";
 import { useMarketSocket } from "@/hooks/useMarketSocket";
 import { kestrelApi } from "@/lib/api";
 import { cn, formatPct, formatPrice } from "@/lib/utils";
 import { OverlayState, useDashboardStore } from "@/store/useDashboardStore";
 import { TIMEFRAMES } from "@/types/market";
 
+function initialViewFromPath(): AppView {
+  const path = typeof window !== "undefined" ? window.location.pathname : "/";
+  if (path.startsWith("/learning")) return "learning";
+  if (path.startsWith("/backtest")) return "backtesting";
+  return "workstation";
+}
+
 export const DashboardPage: React.FC = () => {
   const queryClient = useQueryClient();
-  const [activeView, setActiveView] = useState<"workstation" | "backtesting">("workstation");
+  const [activeView, setActiveView] = useState<AppView>(initialViewFromPath);
+
+  const handleNavigate = (view: AppView) => {
+    setActiveView(view);
+    if (typeof window !== "undefined" && window.history?.pushState) {
+      const nextPath =
+        view === "learning" ? "/learning" : view === "backtesting" ? "/backtesting" : "/";
+      window.history.pushState({}, "", nextPath);
+    }
+  };
   const {
     selectedSymbol,
     timeframe,
@@ -87,11 +104,13 @@ export const DashboardPage: React.FC = () => {
         status={status}
         wsConnected={connected}
         activeView={activeView}
-        onNavigate={setActiveView}
+        onNavigate={handleNavigate}
       />
 
       {activeView === "backtesting" ? (
         <BacktestPage />
+      ) : activeView === "learning" ? (
+        <LearningPage />
       ) : (
       <div className="flex flex-1 flex-col lg:flex-row overflow-hidden">
         <WatchlistSidebar watchlist={activeWatchlist} liveQuotes={liveQuotes} />

@@ -34,13 +34,13 @@
   - `KES-301`: Implement deterministic event-driven backtester with strict chronological `train / validation / out_of_sample` splits, next-bar open execution, slippage, and commission modeling.
   - `KES-302`: Persist `backtest_runs` and `backtest_trades` with full strategy version & rule version provenance, `/api/v1/strategies` + `/api/v1/backtests` endpoints, and Backtesting UI with equity curve & trade ledger.
 
-## Phase 4: Learning Dashboard (`/learning`) & Strategy Proposals (Next)
+## Phase 4: Learning Dashboard (`/learning`) & Strategy Proposals (Implemented)
 
 - **EPIC KES-400: Conditional Performance & Proposal Workflow**
-  - `KES-401`: Compute `conditional_performance` buckets (pattern x volatility/trend regime) and `learning_metrics`.
-  - `KES-402`: Build `/learning` page with conditional performance heatmap, TanStack hypothetical trade table, and human-in-the-loop `strategy_proposals` approval queue.
+  - `KES-401`: Compute `conditional_performance` buckets (pattern x 5 volatility/trend regimes) and `learning_metrics` across chronological splits.
+  - `KES-402`: Build `/learning` page with conditional performance heatmap, TanStack hypothetical trade table, and human-in-the-loop `strategy_proposals` approval queue creating immutable `StrategyVersion`s.
 
-## Phase 5: ML Ranking & Grounded AI Analysis Layer
+## Phase 5: ML Ranking & Grounded AI Analysis Layer (Next)
 
 - **EPIC KES-500: Calibrated ML Scorer & Tool-Grounded Narrative**
   - `KES-501`: Train calibrated tabular classifiers on `feature_snapshots` with walk-forward OOS evaluation logged in `model_registry` / `model_evaluations`.
