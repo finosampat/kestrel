@@ -4,7 +4,7 @@ import { KestrelLogo } from "@/components/layout/KestrelLogo";
 import { Badge } from "@/components/ui/badge";
 import { MarketStatus } from "@/types/market";
 
-export type AppView = "workstation" | "backtesting" | "learning";
+export type AppView = "workstation" | "backtesting" | "learning" | "paper";
 
 interface TopBarProps {
   status?: MarketStatus;
@@ -45,12 +45,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           {navBtn("workstation", "Workstation")}
           {navBtn("backtesting", "Backtesting")}
           {navBtn("learning", "Learning")}
-          <span
-            className="rounded-md px-2.5 py-1 text-xs font-medium text-[#AAB7C4]/60 cursor-not-allowed"
-            title="Scheduled for Phase 6"
-          >
-            Paper Trading (Phase 6)
-          </span>
+          {navBtn("paper", "Paper Trading")}
         </nav>
       </div>
 

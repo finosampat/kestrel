@@ -85,6 +85,14 @@ All endpoints return JSON with UTC ISO-8601 timestamps. Every market, indicator,
 | `POST` | `/api/v1/analysis/explain` | Synthesize a tool-grounded technical brief citing deterministic bars, indicators, patterns, signals, ML score, and `knowledge_sources` (logs to `ai_analysis_logs`; narrative only — never detects patterns or fabricates prices) |
 | `GET` | `/api/v1/analysis/logs` | List persisted `ai_analysis_logs` (`?symbol=`, `?limit=20`) |
 
-## 10. Planned Endpoints (Phase 6)
+## 10. Paper Trading & Governance Audit Log (Phase 6)
 
-- **Phase 6 (Paper Trading):** `GET /api/v1/paper/accounts`, `POST /api/v1/paper/orders`, `GET /api/v1/paper/positions`
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/v1/paper/accounts` | List paper portfolios with mark-to-market equity, cash balance, unrealized P&L, and total return % |
+| `POST` | `/api/v1/paper/orders` | Submit a simulated `market` or `limit` (`buy`/`sell`) paper order with slippage & commission modeling |
+| `GET` | `/api/v1/paper/orders` | List paper orders (`?account_id=`, `?limit=50`) |
+| `GET` | `/api/v1/paper/positions` | List open mark-to-market paper positions (`?account_id=`) |
+| `GET` | `/api/v1/paper/trades` | List executed simulated paper trades (`?account_id=`, `?limit=50`) |
+| `POST` | `/api/v1/paper/accounts/{account_id}/reset` | Reset paper account to `$100,000.00` virtual cash and record audit event |
+| `GET` | `/api/v1/audit/logs` | List governance `audit_logs` (`?limit=50`) |

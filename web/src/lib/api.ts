@@ -43,6 +43,19 @@ import {
   RegisteredModel,
   RegisteredModelSchema,
 } from "@/types/models";
+import {
+  AuditLogItem,
+  AuditLogItemSchema,
+  PaperAccount,
+  PaperAccountSchema,
+  PaperOrder,
+  PaperOrderSchema,
+  PaperOrderSubmitResponseSchema,
+  PaperPosition,
+  PaperPositionSchema,
+  SimulatedTrade,
+  SimulatedTradeSchema,
+} from "@/types/paper";
 import { z } from "zod";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api/v1";
@@ -246,6 +259,45 @@ export const kestrelApi = {
       method: "POST",
       body: JSON.stringify({ symbol, timeframe, question }),
     }),
+
+  getPaperAccounts: (): Promise<PaperAccount[]> =>
+    apiFetch("/paper/accounts", z.array(PaperAccountSchema)),
+
+  getPaperPositions: (accountId?: number): Promise<PaperPosition[]> => {
+    const qs = accountId !== undefined ? `?account_id=${accountId}` : "";
+    return apiFetch(`/paper/positions${qs}`, z.array(PaperPositionSchema));
+  },
+
+  getPaperOrders: (accountId?: number): Promise<PaperOrder[]> => {
+    const qs = accountId !== undefined ? `?account_id=${accountId}` : "";
+    return apiFetch(`/paper/orders${qs}`, z.array(PaperOrderSchema));
+  },
+
+  getPaperTrades: (accountId?: number): Promise<SimulatedTrade[]> => {
+    const qs = accountId !== undefined ? `?account_id=${accountId}` : "";
+    return apiFetch(`/paper/trades${qs}`, z.array(SimulatedTradeSchema));
+  },
+
+  submitPaperOrder: (payload: {
+    symbol: string;
+    side: "buy" | "sell";
+    order_type?: "market" | "limit";
+    quantity: number;
+    limit_price?: number;
+    account_id?: number;
+  }) =>
+    apiFetch("/paper/orders", PaperOrderSubmitResponseSchema, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  resetPaperAccount: (accountId: number): Promise<PaperAccount> =>
+    apiFetch(`/paper/accounts/${accountId}/reset`, PaperAccountSchema, {
+      method: "POST",
+    }),
+
+  getAuditLogs: (limit = 25): Promise<AuditLogItem[]> =>
+    apiFetch(`/audit/logs?limit=${limit}`, z.array(AuditLogItemSchema)),
 
   loginDemo: async () => {
     const resp = await fetch(`${API_BASE}/auth/login`, {

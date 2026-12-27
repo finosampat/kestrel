@@ -46,7 +46,7 @@
   - `KES-501`: Train calibrated tabular classifiers on `feature_snapshots` with walk-forward OOS evaluation logged in `model_registry` / `model_evaluations`.
   - `KES-502`: Add grounded explanation assistant (`ai_analysis_logs`, `knowledge_sources`) strictly for narrative synthesis — never pattern detection or price fabrication.
 
-## Phase 6: Paper Trading & Production Hardening (Next)
+## Phase 6: Paper Trading & Production Hardening (Implemented)
 
 - **EPIC KES-600: Paper Execution & Live Provider Cutover**
   - `KES-601`: Implement paper accounts, order simulation, position mark-to-market, and trade ledger (`paper_accounts`, `paper_orders`, `paper_positions`, `simulated_trades`).

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { Suspense, lazy, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CandlestickChart } from "@/components/chart/CandlestickChart";
 import { IndicatorStrip } from "@/components/dashboard/IndicatorStrip";
@@ -6,16 +6,25 @@ import { RightAnalysisPanel } from "@/components/dashboard/RightAnalysisPanel";
 import { WatchlistSidebar } from "@/components/dashboard/WatchlistSidebar";
 import { AppView, TopBar } from "@/components/layout/TopBar";
 import { Badge } from "@/components/ui/badge";
-import { BacktestPage } from "@/pages/BacktestPage";
-import { LearningPage } from "@/pages/LearningPage";
 import { useMarketSocket } from "@/hooks/useMarketSocket";
 import { kestrelApi } from "@/lib/api";
 import { cn, formatPct, formatPrice } from "@/lib/utils";
 import { OverlayState, useDashboardStore } from "@/store/useDashboardStore";
 import { TIMEFRAMES } from "@/types/market";
 
+const BacktestPage = lazy(() =>
+  import("@/pages/BacktestPage").then((m) => ({ default: m.BacktestPage }))
+);
+const LearningPage = lazy(() =>
+  import("@/pages/LearningPage").then((m) => ({ default: m.LearningPage }))
+);
+const PaperTradingPage = lazy(() =>
+  import("@/pages/PaperTradingPage").then((m) => ({ default: m.PaperTradingPage }))
+);
+
 function initialViewFromPath(): AppView {
   const path = typeof window !== "undefined" ? window.location.pathname : "/";
+  if (path.startsWith("/paper")) return "paper";
   if (path.startsWith("/learning")) return "learning";
   if (path.startsWith("/backtest")) return "backtesting";
   return "workstation";
@@ -29,7 +38,13 @@ export const DashboardPage: React.FC = () => {
     setActiveView(view);
     if (typeof window !== "undefined" && window.history?.pushState) {
       const nextPath =
-        view === "learning" ? "/learning" : view === "backtesting" ? "/backtesting" : "/";
+        view === "paper"
+          ? "/paper"
+          : view === "learning"
+            ? "/learning"
+            : view === "backtesting"
+              ? "/backtesting"
+              : "/";
       window.history.pushState({}, "", nextPath);
     }
   };
@@ -108,9 +123,17 @@ export const DashboardPage: React.FC = () => {
       />
 
       {activeView === "backtesting" ? (
-        <BacktestPage />
+        <Suspense fallback={<div className="p-6 text-xs text-[#AAB7C4]">Loading Backtesting...</div>}>
+          <BacktestPage />
+        </Suspense>
       ) : activeView === "learning" ? (
-        <LearningPage />
+        <Suspense fallback={<div className="p-6 text-xs text-[#AAB7C4]">Loading Learning Dashboard...</div>}>
+          <LearningPage />
+        </Suspense>
+      ) : activeView === "paper" ? (
+        <Suspense fallback={<div className="p-6 text-xs text-[#AAB7C4]">Loading Paper Trading Desk...</div>}>
+          <PaperTradingPage />
+        </Suspense>
       ) : (
       <div className="flex flex-1 flex-col lg:flex-row overflow-hidden">
         <WatchlistSidebar watchlist={activeWatchlist} liveQuotes={liveQuotes} />

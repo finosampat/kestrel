@@ -7,6 +7,7 @@ import { WatchlistSidebar } from "@/components/dashboard/WatchlistSidebar";
 import { RightAnalysisPanel } from "@/components/dashboard/RightAnalysisPanel";
 import { BacktestPage } from "@/pages/BacktestPage";
 import { LearningPage } from "@/pages/LearningPage";
+import { PaperTradingPage } from "@/pages/PaperTradingPage";
 
 describe("KESTREL Dashboard Components", () => {
   it("renders KESTREL wordmark, tagline, and SIMULATED DATA badge", () => {
@@ -221,5 +222,23 @@ describe("KESTREL Dashboard Components", () => {
     expect(screen.getByRole("heading", { name: /Hypothetical Trade Table/i })).toBeInTheDocument();
     expect(screen.getByText(/Strategy Proposal Queue/i)).toBeInTheDocument();
     expect(screen.getByText(/do not guarantee future results/i)).toBeInTheDocument();
+  });
+
+  it("renders Phase 6 Paper Trading desk, order ticket, and audit trail", () => {
+    const onNav = vi.fn();
+    render(<TopBar wsConnected={true} activeView="workstation" onNavigate={onNav} />);
+    fireEvent.click(screen.getByRole("button", { name: /^paper trading$/i }));
+    expect(onNav).toHaveBeenCalledWith("paper");
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <PaperTradingPage />
+      </QueryClientProvider>
+    );
+    expect(screen.getByText(/Paper Trading & Execution Desk/i)).toBeInTheDocument();
+    expect(screen.getByText(/SIMULATED PAPER PORTFOLIO/i)).toBeInTheDocument();
+    expect(screen.getByText(/Paper Order Ticket/i)).toBeInTheDocument();
+    expect(screen.getByText(/Governance & Audit Trail/i)).toBeInTheDocument();
   });
 });
