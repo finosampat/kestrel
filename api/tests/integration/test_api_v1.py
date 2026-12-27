@@ -224,3 +224,45 @@ async def test_phase4_learning_heatmap_trades_and_proposals(client):
         )
         assert reject_resp.status_code == 200
         assert reject_resp.json()["status"] == "rejected"
+
+
+@pytest.mark.asyncio
+async def test_phase5_ml_models_and_grounded_analysis(client) -> None:
+    models_resp = await client.get("/api/v1/models")
+    assert models_resp.status_code == 200
+    models = models_resp.json()
+    assert len(models) >= 1
+    assert set(models[0]["evaluations"].keys()) == {"train", "validation", "out_of_sample"}
+    assert "not guaranteed" in models[0]["disclaimer"].lower()
+
+    train_resp = await client.post(
+        "/api/v1/models/train",
+        json={"symbols": ["AAPL", "MSFT"], "timeframe": "1d", "limit": 120, "horizon_bars": 5},
+    )
+    assert train_resp.status_code == 201
+    trained = train_resp.json()
+    assert trained["is_simulated"] is True
+    assert trained["evaluations"]["out_of_sample"]["sample_size"] > 0
+
+    score_resp = await client.get("/api/v1/models/score?symbol=AAPL&timeframe=1d")
+    assert score_resp.status_code == 200
+    score = score_resp.json()
+    assert 0.0 <= score["calibrated_probability"] <= 1.0
+    assert len(score["top_drivers"]) == 5
+
+    explain_resp = await client.post(
+        "/api/v1/analysis/explain",
+        json={"symbol": "AAPL", "timeframe": "1d", "question": "Summarize trend and pattern risk"},
+    )
+    assert explain_resp.status_code == 200
+    brief = explain_resp.json()
+    assert brief["symbol"] == "AAPL"
+    assert "SIMULATED DATA" in brief["summary"]
+    assert len(brief["citations"]) >= 1
+    assert brief["log_id"] >= 1
+
+    logs_resp = await client.get("/api/v1/analysis/logs?symbol=AAPL")
+    assert logs_resp.status_code == 200
+    logs = logs_resp.json()
+    assert len(logs) >= 1
+    assert logs[0]["symbol"] == "AAPL"

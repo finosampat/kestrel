@@ -235,3 +235,19 @@ async def run_initial_seed(db: AsyncSession) -> None:
             split_type="walk_forward",
         )
         await generate_and_save_proposals(db, run_id=seeded_run["id"])
+
+    # Seed Phase 5 knowledge sources and baseline calibrated walk-forward ML model
+    from app.models.learning import ModelRegistry
+    from app.services.ml_service import seed_knowledge_sources, train_and_register_model
+
+    await seed_knowledge_sources(db)
+    await db.commit()
+    existing_model = (await db.execute(select(ModelRegistry.id).limit(1))).scalar_one_or_none()
+    if existing_model is None:
+        await train_and_register_model(
+            db=db,
+            symbols=["AAPL", "MSFT", "NVDA", "AMZN"],
+            timeframe="1d",
+            limit=180,
+            horizon_bars=5,
+        )
