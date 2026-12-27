@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import asdict
 
 from sqlalchemy import desc, select
@@ -80,7 +81,9 @@ async def train_and_register_model(
         bars_by_symbol[ticker] = bars
         is_simulated = src.is_simulated
 
-    result = train_calibrated_walk_forward_model(bars_by_symbol, horizon_bars=horizon_bars)
+    result = await asyncio.to_thread(
+        train_calibrated_walk_forward_model, bars_by_symbol, horizon_bars
+    )
 
     existing_count = len(
         (await db.execute(select(ModelRegistry.id).where(ModelRegistry.name == name))).scalars().all()

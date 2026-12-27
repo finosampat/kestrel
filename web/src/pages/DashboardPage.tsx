@@ -75,24 +75,30 @@ export const DashboardPage: React.FC = () => {
 
   const { liveQuotes, connected } = useMarketSocket(watchlistTickers);
 
+  const isWorkstation = activeView === "workstation";
+
   const { data: barsResponse, isLoading: barsLoading } = useQuery({
     queryKey: ["bars", selectedSymbol, timeframe],
     queryFn: () => kestrelApi.getBars(selectedSymbol, timeframe, 180),
+    enabled: isWorkstation,
   });
 
   const { data: indicatorsResponse } = useQuery({
     queryKey: ["indicators", selectedSymbol, timeframe],
     queryFn: () => kestrelApi.getIndicators(selectedSymbol, timeframe, 180),
+    enabled: isWorkstation,
   });
 
   const { data: detections = [] } = useQuery({
     queryKey: ["detections", selectedSymbol, timeframe, directionFilter],
     queryFn: () => kestrelApi.getDetections(selectedSymbol, timeframe, directionFilter),
+    enabled: isWorkstation,
   });
 
   const { data: signals = [] } = useQuery({
     queryKey: ["signals", selectedSymbol, timeframe],
     queryFn: () => kestrelApi.getSignals(selectedSymbol, timeframe),
+    enabled: isWorkstation,
   });
 
   const { data: rules = [] } = useQuery({

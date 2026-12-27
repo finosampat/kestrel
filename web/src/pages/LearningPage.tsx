@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createColumnHelper,
   flexRender,
@@ -24,6 +24,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { kestrelApi } from "@/lib/api";
 import { ConditionalCell, HypotheticalTrade, StrategyProposal } from "@/types/learning";
+import { RegisteredModel } from "@/types/models";
+
+const EMPTY_TRADES: HypotheticalTrade[] = [];
+const EMPTY_PROPOSALS: StrategyProposal[] = [];
+const EMPTY_MODELS: RegisteredModel[] = [];
 
 const columnHelper = createColumnHelper<HypotheticalTrade>();
 
@@ -34,7 +39,7 @@ const SPLIT_OPTIONS = [
   { value: "all", label: "All Splits" },
 ] as const;
 
-export const LearningPage: React.FC = () => {
+export const LearningPage: React.FC = React.memo(() => {
   const queryClient = useQueryClient();
   const [splitType, setSplitType] = useState<string>("all");
   const [selectedCell, setSelectedCell] = useState<{
@@ -46,13 +51,15 @@ export const LearningPage: React.FC = () => {
   const [globalFilter, setGlobalFilter] = useState<string>("");
   const [sorting, setSorting] = useState<SortingState>([{ id: "entry_at", desc: true }]);
   const [expandedProposalId, setExpandedProposalId] = useState<number | null>(null);
+  const [trainStatus, setTrainStatus] = useState<string | null>(null);
 
   const { data: heatmap } = useQuery({
     queryKey: ["learning-heatmap", splitType],
     queryFn: () => kestrelApi.getLearningHeatmap(splitType),
+    placeholderData: keepPreviousData,
   });
 
-  const { data: trades = [] } = useQuery({
+  const { data: tradesData } = useQuery({
     queryKey: [
       "learning-trades",
       splitType,
@@ -65,23 +72,34 @@ export const LearningPage: React.FC = () => {
         regime: selectedCell?.regimeBucket,
         patternSlug: selectedCell?.patternSlug,
       }),
+    placeholderData: keepPreviousData,
   });
+  const trades = tradesData ?? EMPTY_TRADES;
 
-  const { data: proposals = [] } = useQuery({
+  const { data: proposalsData } = useQuery({
     queryKey: ["strategy-proposals"],
     queryFn: () => kestrelApi.getStrategyProposals("all"),
   });
+  const proposals = proposalsData ?? EMPTY_PROPOSALS;
 
-  const { data: registeredModels = [] } = useQuery({
+  const { data: registeredModelsData } = useQuery({
     queryKey: ["models"],
     queryFn: () => kestrelApi.getModels(),
   });
+  const registeredModels = registeredModelsData ?? EMPTY_MODELS;
 
   const trainModelMutation = useMutation({
     mutationFn: () => kestrelApi.trainModel(),
-    onSuccess: () => {
+    onSuccess: (model) => {
+      const oosAuc = model.evaluations.out_of_sample?.roc_auc;
+      setTrainStatus(
+        `Registered ${model.version}${oosAuc != null ? ` (OOS ROC-AUC ${oosAuc.toFixed(3)})` : ""}`
+      );
       queryClient.invalidateQueries({ queryKey: ["models"] });
       queryClient.invalidateQueries({ queryKey: ["model-score"] });
+    },
+    onError: (err: Error) => {
+      setTrainStatus(`Training failed: ${err.message}`);
     },
   });
 
@@ -554,16 +572,21 @@ export const LearningPage: React.FC = () => {
               Chronological train / validation / out-of-sample evaluations. Used only for probabilistic ranking, never for pattern detection.
             </p>
           </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-7 gap-1 px-2.5 text-[11px]"
-            onClick={() => trainModelMutation.mutate()}
-            disabled={trainModelMutation.isPending}
-          >
-            <RefreshCw className={`h-3 w-3 ${trainModelMutation.isPending ? "animate-spin" : ""}`} />
-            {trainModelMutation.isPending ? "Training..." : "Train Walk-Forward Model"}
-          </Button>
+          <div className="flex items-center gap-2">
+            {trainStatus && (
+              <span className="font-mono text-[11px] text-[#00D4AA]">{trainStatus}</span>
+            )}
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-7 gap-1 px-2.5 text-[11px]"
+              onClick={() => trainModelMutation.mutate()}
+              disabled={trainModelMutation.isPending}
+            >
+              <RefreshCw className={`h-3 w-3 ${trainModelMutation.isPending ? "animate-spin" : ""}`} />
+              {trainModelMutation.isPending ? "Training..." : "Train Walk-Forward Model"}
+            </Button>
+          </div>
         </div>
 
         {registeredModels.length === 0 ? (
@@ -605,4 +628,4 @@ export const LearningPage: React.FC = () => {
       </section>
     </div>
   );
-};
+});
