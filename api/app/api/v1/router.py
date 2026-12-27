@@ -7,6 +7,7 @@ from app.api.v1 import (
     learning,
     market,
     models_ai,
+    paper,
     patterns,
     signals,
     symbols,
@@ -25,4 +26,5 @@ api_router.include_router(signals.router)
 api_router.include_router(backtests.router)
 api_router.include_router(learning.router)
 api_router.include_router(models_ai.router)
+api_router.include_router(paper.router)
 api_router.include_router(ws.router)

@@ -266,3 +266,62 @@ async def test_phase5_ml_models_and_grounded_analysis(client) -> None:
     logs = logs_resp.json()
     assert len(logs) >= 1
     assert logs[0]["symbol"] == "AAPL"
+
+
+@pytest.mark.asyncio
+async def test_phase6_paper_trading_and_audit_hardening(client) -> None:
+    accts_resp = await client.get("/api/v1/paper/accounts")
+    assert accts_resp.status_code == 200
+    assert "x-request-id" in accts_resp.headers
+    assert accts_resp.headers.get("x-content-type-options") == "nosniff"
+    accts = accts_resp.json()
+    assert len(accts) >= 1
+    acct_id = accts[0]["id"]
+    assert accts[0]["is_simulated"] is True
+
+    buy_resp = await client.post(
+        "/api/v1/paper/orders",
+        json={
+            "symbol": "MSFT",
+            "side": "buy",
+            "order_type": "market",
+            "quantity": 5,
+            "account_id": acct_id,
+        },
+    )
+    assert buy_resp.status_code == 201
+    buy_data = buy_resp.json()
+    assert buy_data["order"]["status"] == "filled"
+    assert buy_data["trade"]["symbol"] == "MSFT"
+
+    pos_resp = await client.get(f"/api/v1/paper/positions?account_id={acct_id}")
+    assert pos_resp.status_code == 200
+    tickers = {p["symbol"] for p in pos_resp.json()}
+    assert "MSFT" in tickers
+
+    sell_resp = await client.post(
+        "/api/v1/paper/orders",
+        json={
+            "symbol": "MSFT",
+            "side": "sell",
+            "order_type": "market",
+            "quantity": 5,
+            "account_id": acct_id,
+        },
+    )
+    assert sell_resp.status_code == 201
+    assert sell_resp.json()["order"]["status"] == "filled"
+
+    trades_resp = await client.get(f"/api/v1/paper/trades?account_id={acct_id}")
+    assert trades_resp.status_code == 200
+    assert len(trades_resp.json()) >= 2
+
+    audit_resp = await client.get("/api/v1/audit/logs?limit=20")
+    assert audit_resp.status_code == 200
+    actions = [row["action"] for row in audit_resp.json()]
+    assert any(a.startswith("paper_order.") for a in actions)
+
+    reset_resp = await client.post(f"/api/v1/paper/accounts/{acct_id}/reset")
+    assert reset_resp.status_code == 200
+    assert reset_resp.json()["cash_balance"] == 100000.0
+    assert reset_resp.json()["open_positions_count"] == 0

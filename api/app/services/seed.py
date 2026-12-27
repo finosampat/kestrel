@@ -251,3 +251,20 @@ async def run_initial_seed(db: AsyncSession) -> None:
             limit=180,
             horizon_bars=5,
         )
+
+    # Seed Phase 6 default paper portfolio + 1 initial simulated paper position
+    from app.models.paper import PaperAccount
+    from app.services.paper_service import ensure_default_paper_account, submit_paper_order
+
+    existing_paper = (await db.execute(select(PaperAccount.id).limit(1))).scalar_one_or_none()
+    if existing_paper is None:
+        acct = await ensure_default_paper_account(db, user=user)
+        await db.commit()
+        await submit_paper_order(
+            db=db,
+            ticker="AAPL",
+            side="buy",
+            quantity=10,
+            order_type="market",
+            account_id=acct.id,
+        )
