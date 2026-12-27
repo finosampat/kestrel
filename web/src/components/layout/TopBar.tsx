@@ -7,9 +7,16 @@ import { MarketStatus } from "@/types/market";
 interface TopBarProps {
   status?: MarketStatus;
   wsConnected: boolean;
+  activeView?: "workstation" | "backtesting";
+  onNavigate?: (view: "workstation" | "backtesting") => void;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ status, wsConnected }) => {
+export const TopBar: React.FC<TopBarProps> = ({
+  status,
+  wsConnected,
+  activeView = "workstation",
+  onNavigate,
+}) => {
   const isSimulated = status?.is_simulated ?? true;
 
   return (
@@ -18,9 +25,28 @@ export const TopBar: React.FC<TopBarProps> = ({ status, wsConnected }) => {
         <KestrelLogo />
         <div className="hidden h-5 w-px bg-[#1E2B45] md:block" />
         <nav className="hidden items-center gap-2 md:flex">
-          <span className="rounded-md bg-[#162138] px-2.5 py-1 text-xs font-medium text-[#00D4AA] border border-[#00D4AA]/30">
+          <button
+            type="button"
+            onClick={() => onNavigate?.("workstation")}
+            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              activeView === "workstation"
+                ? "bg-[#162138] text-[#00D4AA] border border-[#00D4AA]/30"
+                : "text-[#AAB7C4] hover:text-slate-100 hover:bg-[#111A2E]"
+            }`}
+          >
             Workstation
-          </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate?.("backtesting")}
+            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              activeView === "backtesting"
+                ? "bg-[#162138] text-[#00D4AA] border border-[#00D4AA]/30"
+                : "text-[#AAB7C4] hover:text-slate-100 hover:bg-[#111A2E]"
+            }`}
+          >
+            Backtesting
+          </button>
           <span
             className="rounded-md px-2.5 py-1 text-xs font-medium text-[#AAB7C4]/60 cursor-not-allowed"
             title="Scheduled for Phase 4"

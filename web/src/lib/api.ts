@@ -17,6 +17,15 @@ import {
   Watchlist,
   WatchlistSchema,
 } from "@/types/market";
+import {
+  BacktestCreatePayload,
+  BacktestRun,
+  BacktestRunSchema,
+  BacktestTrade,
+  BacktestTradeSchema,
+  StrategyItem,
+  StrategySchema,
+} from "@/types/backtest";
 import { z } from "zod";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api/v1";
@@ -121,6 +130,26 @@ export const kestrelApi = {
       `/signals?symbol=${encodeURIComponent(symbol)}&timeframe=${timeframe}&limit=50`,
       z.array(TradingSignalSchema)
     ),
+
+  getStrategies: (): Promise<StrategyItem[]> =>
+    apiFetch("/strategies", z.array(StrategySchema)),
+
+  getBacktests: (limit = 25): Promise<BacktestRun[]> =>
+    apiFetch(`/backtests?limit=${limit}`, z.array(BacktestRunSchema)),
+
+  getBacktestDetail: (runId: number): Promise<BacktestRun> =>
+    apiFetch(`/backtests/${runId}`, BacktestRunSchema),
+
+  getBacktestTrades: (runId: number, splitType = ""): Promise<BacktestTrade[]> => {
+    const sp = splitType && splitType !== "all" ? `?split_type=${encodeURIComponent(splitType)}` : "";
+    return apiFetch(`/backtests/${runId}/trades${sp}`, z.array(BacktestTradeSchema));
+  },
+
+  runBacktest: (payload: BacktestCreatePayload): Promise<BacktestRun> =>
+    apiFetch("/backtests", BacktestRunSchema, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   loginDemo: async () => {
     const resp = await fetch(`${API_BASE}/auth/login`, {

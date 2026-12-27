@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CandlestickChart } from "@/components/chart/CandlestickChart";
 import { IndicatorStrip } from "@/components/dashboard/IndicatorStrip";
@@ -6,6 +6,7 @@ import { RightAnalysisPanel } from "@/components/dashboard/RightAnalysisPanel";
 import { WatchlistSidebar } from "@/components/dashboard/WatchlistSidebar";
 import { TopBar } from "@/components/layout/TopBar";
 import { Badge } from "@/components/ui/badge";
+import { BacktestPage } from "@/pages/BacktestPage";
 import { useMarketSocket } from "@/hooks/useMarketSocket";
 import { kestrelApi } from "@/lib/api";
 import { cn, formatPct, formatPrice } from "@/lib/utils";
@@ -14,6 +15,7 @@ import { TIMEFRAMES } from "@/types/market";
 
 export const DashboardPage: React.FC = () => {
   const queryClient = useQueryClient();
+  const [activeView, setActiveView] = useState<"workstation" | "backtesting">("workstation");
   const {
     selectedSymbol,
     timeframe,
@@ -81,8 +83,16 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0B1220] text-slate-100">
-      <TopBar status={status} wsConnected={connected} />
+      <TopBar
+        status={status}
+        wsConnected={connected}
+        activeView={activeView}
+        onNavigate={setActiveView}
+      />
 
+      {activeView === "backtesting" ? (
+        <BacktestPage />
+      ) : (
       <div className="flex flex-1 flex-col lg:flex-row overflow-hidden">
         <WatchlistSidebar watchlist={activeWatchlist} liveQuotes={liveQuotes} />
 
@@ -199,6 +209,7 @@ export const DashboardPage: React.FC = () => {
           isScanning={scanMutation.isPending}
         />
       </div>
+      )}
     </div>
   );
 };

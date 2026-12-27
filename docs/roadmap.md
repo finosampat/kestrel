@@ -28,13 +28,13 @@
   - `KES-221`: Generate deterministic `trading_signals` with ATR-anchored entry, stop-loss, target, risk-reward ratio, and structured rationale.
   - `KES-222`: Render bullish markers below candles (`#16C784`) and bearish markers above candles (`#EA3943`), indicator overlays/telemetry strip, pattern filter controls, detection history, and interactive Rules tab.
 
-## Phase 3: Walk-Forward Backtesting Engine (Next)
+## Phase 3: Walk-Forward Backtesting Engine (Implemented)
 
 - **EPIC KES-300: Chronological Backtesting**
-  - `KES-301`: Implement deterministic event-driven backtester with strict chronological `train / validation / out_of_sample` splits, slippage, and commission modeling.
-  - `KES-302`: Persist `backtest_runs` and `backtest_trades` with full strategy version & rule version provenance.
+  - `KES-301`: Implement deterministic event-driven backtester with strict chronological `train / validation / out_of_sample` splits, next-bar open execution, slippage, and commission modeling.
+  - `KES-302`: Persist `backtest_runs` and `backtest_trades` with full strategy version & rule version provenance, `/api/v1/strategies` + `/api/v1/backtests` endpoints, and Backtesting UI with equity curve & trade ledger.
 
-## Phase 4: Learning Dashboard (`/learning`) & Strategy Proposals
+## Phase 4: Learning Dashboard (`/learning`) & Strategy Proposals (Next)
 
 - **EPIC KES-400: Conditional Performance & Proposal Workflow**
   - `KES-401`: Compute `conditional_performance` buckets (pattern x volatility/trend regime) and `learning_metrics`.

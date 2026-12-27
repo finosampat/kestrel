@@ -5,6 +5,7 @@ import { TopBar } from "@/components/layout/TopBar";
 import { IndicatorStrip } from "@/components/dashboard/IndicatorStrip";
 import { WatchlistSidebar } from "@/components/dashboard/WatchlistSidebar";
 import { RightAnalysisPanel } from "@/components/dashboard/RightAnalysisPanel";
+import { BacktestPage } from "@/pages/BacktestPage";
 
 describe("KESTREL Dashboard Components", () => {
   it("renders KESTREL wordmark, tagline, and SIMULATED DATA badge", () => {
@@ -179,5 +180,22 @@ describe("KESTREL Dashboard Components", () => {
     fireEvent.click(screen.getByRole("tab", { name: /rules/i }));
     expect(screen.getByText("Immutable Pattern Rules (1)")).toBeInTheDocument();
     expect(screen.getByText("Hammer")).toBeInTheDocument();
+  });
+
+  it("renders Phase 3 Walk-Forward Backtesting view and TopBar navigation", () => {
+    const onNav = vi.fn();
+    render(<TopBar wsConnected={true} activeView="workstation" onNavigate={onNav} />);
+    fireEvent.click(screen.getByRole("button", { name: /backtesting/i }));
+    expect(onNav).toHaveBeenCalledWith("backtesting");
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <BacktestPage />
+      </QueryClientProvider>
+    );
+    expect(screen.getByText("Walk-Forward Runner")).toBeInTheDocument();
+    expect(screen.getByText(/does not guarantee future results/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /run walk-forward backtest/i })).toBeInTheDocument();
   });
 });

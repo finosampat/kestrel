@@ -53,9 +53,19 @@ All endpoints return JSON with UTC ISO-8601 timestamps. Every market, indicator,
 |---|---|---|
 | `WS` | `/api/v1/ws/market` | Subscribe to real-time/simulated quote & bar updates (`{"action": "subscribe", "symbols": ["AAPL", "NVDA"], "timeframe": "1d"}`). Emits JSON frames tagged with `is_simulated` and `source_code`. |
 
-## 7. Planned Endpoints (Phases 3–6)
+## 7. Strategies & Walk-Forward Backtesting (Phase 3)
 
-- **Phase 3 (Backtesting):** `POST /api/v1/backtests`, `GET /api/v1/backtests/{id}`, `GET /api/v1/backtests/{id}/trades`
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/v1/strategies` | List strategies with immutable `strategy_versions` and linked rule counts |
+| `POST` | `/api/v1/strategies/{strategy_id}/versions` | Create a new immutable strategy version |
+| `POST` | `/api/v1/backtests` | Execute a deterministic chronological walk-forward backtest (`train / validation / out_of_sample`) with slippage/commission modeling and persist `backtest_runs` + `backtest_trades` |
+| `GET` | `/api/v1/backtests` | List historical backtest runs with OOS headline metrics and provenance |
+| `GET` | `/api/v1/backtests/{run_id}` | Full backtest run detail including Train/Val/OOS split metrics, equity curve, and non-guarantee disclaimer |
+| `GET` | `/api/v1/backtests/{run_id}/trades` | List simulated trades for a run (`?symbol=`, `?direction=`, `?split_type=`) |
+
+## 8. Planned Endpoints (Phases 4–6)
+
 - **Phase 4 (Learning Dashboard):** `GET /api/v1/learning/heatmap`, `GET /api/v1/learning/hypothetical-trades`, `GET /api/v1/strategies/proposals`, `POST /api/v1/strategies/proposals/{id}/approve`
 - **Phase 5 (ML/LLM):** `GET /api/v1/models`, `POST /api/v1/analysis/explain` (grounded narrative only — never pattern detection)
 - **Phase 6 (Paper Trading):** `GET /api/v1/paper/accounts`, `POST /api/v1/paper/orders`, `GET /api/v1/paper/positions`
