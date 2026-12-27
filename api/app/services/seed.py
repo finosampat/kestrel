@@ -203,6 +203,8 @@ async def seed_core_simulated_bars(
 
 
 async def run_initial_seed(db: AsyncSession) -> None:
+    from app.models.learning import BacktestRun
+    from app.services.backtest_service import execute_backtest_run, seed_default_strategy
     from app.services.pattern_service import scan_symbol_timeframe, seed_candlestick_patterns
 
     user = await seed_demo_user(db)
@@ -211,6 +213,7 @@ async def run_initial_seed(db: AsyncSession) -> None:
     await seed_default_watchlist(db, user, symbols)
     await seed_core_simulated_bars(db, symbols, sources["simulated_deterministic"])
     await seed_candlestick_patterns(db)
+    await seed_default_strategy(db, user)
     await db.commit()
 
     # Pre-scan core tickers on 1d so markers, detections, and signals are live on first load
@@ -218,3 +221,14 @@ async def run_initial_seed(db: AsyncSession) -> None:
         sym = symbols.get(ticker)
         if sym is not None:
             await scan_symbol_timeframe(db, sym, timeframe="1d", limit=180)
+
+    # Seed one baseline chronological walk-forward backtest if none exist
+    existing_bt = (await db.execute(select(BacktestRun.id).limit(1))).scalar_one_or_none()
+    if existing_bt is None:
+        await execute_backtest_run(
+            db=db,
+            symbols=["AAPL", "MSFT", "NVDA"],
+            timeframe="1d",
+            limit=180,
+            split_type="walk_forward",
+        )

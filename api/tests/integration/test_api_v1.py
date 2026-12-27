@@ -123,3 +123,62 @@ async def test_phase2_indicators_patterns_rules_and_signals(client):
     signals = sig_resp.json()
     assert len(signals) > 0
     assert signals[0]["risk_reward"] >= 1.5
+
+
+@pytest.mark.asyncio
+async def test_phase3_strategies_and_walk_forward_backtests(client):
+    # Default strategy + version seeded
+    st_resp = await client.get("/api/v1/strategies")
+    assert st_resp.status_code == 200
+    strategies = st_resp.json()
+    assert len(strategies) >= 1
+    st = strategies[0]
+    assert st["slug"] == "kestrel-candlestick-v1"
+    assert len(st["versions"]) >= 1
+
+    # Create immutable strategy version v2
+    v2_resp = await client.post(
+        f"/api/v1/strategies/{st['id']}/versions",
+        json={"parameters": {"stop_atr_mult": 1.25, "target_atr_mult": 2.75}},
+    )
+    assert v2_resp.status_code == 201
+    v2 = v2_resp.json()
+    assert v2["version_number"] == 2
+    assert v2["is_immutable"] is True
+
+    # Run walk-forward backtest against v2
+    bt_resp = await client.post(
+        "/api/v1/backtests",
+        json={
+            "strategy_version_id": v2["id"],
+            "symbols": ["AAPL", "MSFT"],
+            "timeframe": "1d",
+            "limit": 180,
+            "split_type": "walk_forward",
+            "slippage_bps": 5.0,
+            "commission_bps": 2.0,
+        },
+    )
+    assert bt_resp.status_code == 201
+    run = bt_resp.json()
+    assert run["status"] == "completed"
+    assert run["is_simulated"] is True
+    assert set(run["splits"].keys()) == {"train", "validation", "out_of_sample"}
+    assert "does not guarantee future results" in run["disclaimer"]
+    assert len(run["equity_curve"]) > 0
+
+    # List, detail, and trades endpoints
+    list_resp = await client.get("/api/v1/backtests")
+    assert list_resp.status_code == 200
+    assert any(r["id"] == run["id"] for r in list_resp.json())
+
+    detail_resp = await client.get(f"/api/v1/backtests/{run['id']}")
+    assert detail_resp.status_code == 200
+    assert detail_resp.json()["id"] == run["id"]
+
+    trades_resp = await client.get(f"/api/v1/backtests/{run['id']}/trades")
+    assert trades_resp.status_code == 200
+    trades = trades_resp.json()
+    assert len(trades) == run["total_trades"]
+    if trades:
+        assert all(t["is_simulated"] is True for t in trades)
