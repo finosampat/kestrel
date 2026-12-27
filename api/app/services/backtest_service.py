@@ -333,6 +333,9 @@ async def execute_backtest_run(
             "exit_reason": t.exit_reason,
             "confidence": t.confidence,
             "is_simulated": t.is_simulated,
+            "regime_bucket": t.regime_bucket,
+            "regime_label": t.regime_label,
+            "r_multiple": t.r_multiple,
         }
         for t in active_trades
     ]
@@ -390,6 +393,9 @@ async def execute_backtest_run(
             )
         )
 
+    from app.services.learning_service import persist_learning_artifacts_for_run
+
+    await persist_learning_artifacts_for_run(db, run, trade_metadata)
     await db.commit()
     await db.refresh(run)
     return serialize_backtest_run(run, include_curve=True)

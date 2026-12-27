@@ -222,13 +222,16 @@ async def run_initial_seed(db: AsyncSession) -> None:
         if sym is not None:
             await scan_symbol_timeframe(db, sym, timeframe="1d", limit=180)
 
-    # Seed one baseline chronological walk-forward backtest if none exist
+    # Seed one baseline chronological walk-forward backtest + proposals if none exist
     existing_bt = (await db.execute(select(BacktestRun.id).limit(1))).scalar_one_or_none()
     if existing_bt is None:
-        await execute_backtest_run(
+        from app.services.learning_service import generate_and_save_proposals
+
+        seeded_run = await execute_backtest_run(
             db=db,
             symbols=["AAPL", "MSFT", "NVDA"],
             timeframe="1d",
             limit=180,
             split_type="walk_forward",
         )
+        await generate_and_save_proposals(db, run_id=seeded_run["id"])

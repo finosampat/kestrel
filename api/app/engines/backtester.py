@@ -16,6 +16,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from app.engines.indicators import compute_indicators
+from app.engines.learning import classify_regime, compute_r_multiple
 from app.engines.patterns import detect_patterns
 from app.engines.signals import GeneratedSignal, generate_signals
 from app.providers.base import CandleDTO
@@ -87,6 +88,9 @@ class SimulatedBacktestTrade:
     exit_reason: str  # target | stop_loss | max_hold | split_end
     confidence: float
     is_simulated: bool
+    regime_bucket: str = "sideways"
+    regime_label: str = "Sideways"
+    r_multiple: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -351,6 +355,10 @@ def _simulate_symbol_split(
             peak_equity = max(peak_equity, equity)
             dd_pct = ((peak_equity - equity) / peak_equity) * 100.0 if peak_equity > 0 else 0.0
 
+            ind_at_sig = indicators[i] if i < len(indicators) else None
+            regime_bucket, regime_label = classify_regime(ind_at_sig, float(bar.close))
+            r_mult = compute_r_multiple(sig.direction, entry_px, exit_px, stop_px)
+
             trades.append(
                 SimulatedBacktestTrade(
                     ticker=bar.ticker,
@@ -371,6 +379,9 @@ def _simulate_symbol_split(
                     exit_reason=exit_reason,
                     confidence=sig.confidence,
                     is_simulated=bar.is_simulated,
+                    regime_bucket=regime_bucket,
+                    regime_label=regime_label,
+                    r_multiple=r_mult,
                 )
             )
 

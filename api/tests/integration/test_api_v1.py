@@ -182,3 +182,45 @@ async def test_phase3_strategies_and_walk_forward_backtests(client):
     assert len(trades) == run["total_trades"]
     if trades:
         assert all(t["is_simulated"] is True for t in trades)
+
+
+@pytest.mark.asyncio
+async def test_phase4_learning_heatmap_trades_and_proposals(client):
+    # Heatmap across out_of_sample and all splits
+    hm_resp = await client.get("/api/v1/learning/heatmap?split_type=all")
+    assert hm_resp.status_code == 200
+    hm = hm_resp.json()
+    assert hm["is_simulated"] is True
+    assert len(hm["regimes"]) == 5
+    assert hm["kpis"]["sample_size"] > 0
+    assert "do not guarantee future results" in hm["disclaimer"]
+
+    # Hypothetical trades with regime & R-multiple
+    ht_resp = await client.get("/api/v1/learning/hypothetical-trades?split_type=all")
+    assert ht_resp.status_code == 200
+    ht = ht_resp.json()
+    assert len(ht) > 0
+    assert "regime_bucket" in ht[0]
+    assert "r_multiple" in ht[0]
+
+    # Seeded / generated proposals queue + human-in-the-loop approve & reject
+    prop_resp = await client.get("/api/v1/strategies/proposals")
+    assert prop_resp.status_code == 200
+    proposals = prop_resp.json()
+    assert len(proposals) >= 1
+
+    first = proposals[0]
+    approve_resp = await client.post(f"/api/v1/strategies/proposals/{first['id']}/approve")
+    assert approve_resp.status_code == 200
+    approved = approve_resp.json()
+    assert approved["proposal"]["status"] == "approved"
+    assert approved["new_strategy_version"]["is_immutable"] is True
+
+    if len(proposals) >= 2:
+        second = proposals[1]
+        reject_resp = await client.post(
+            f"/api/v1/strategies/proposals/{second['id']}/reject",
+            json={"reason": "Insufficient OOS sample"},
+        )
+        assert reject_resp.status_code == 200
+        assert reject_resp.json()["status"] == "rejected"
