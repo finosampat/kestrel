@@ -75,7 +75,16 @@ All endpoints return JSON with UTC ISO-8601 timestamps. Every market, indicator,
 | `POST` | `/api/v1/strategies/proposals/{proposal_id}/approve` | Approve proposal and create a new immutable `StrategyVersion` applying `proposed_diff` |
 | `POST` | `/api/v1/strategies/proposals/{proposal_id}/reject` | Reject proposal with reviewer rationale |
 
-## 9. Planned Endpoints (Phases 5–6)
+## 9. Calibrated ML Registry & Tool-Grounded AI Analysis (Phase 5)
 
-- **Phase 5 (ML/LLM):** `GET /api/v1/models`, `POST /api/v1/analysis/explain` (grounded narrative only — never pattern detection)
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/v1/models` | List registered calibrated ML models with chronological `train / validation / out_of_sample` ROC-AUC, Brier, ECE, and Accuracy evaluations |
+| `POST` | `/api/v1/models/train` | Train and register a walk-forward L2 Logistic + Platt calibrated model on causal `feature_snapshots` |
+| `GET` | `/api/v1/models/score` | Score a symbol/timeframe with the latest calibrated model (`?symbol=AAPL&timeframe=1d`) returning calibrated probability and top 5 feature drivers |
+| `POST` | `/api/v1/analysis/explain` | Synthesize a tool-grounded technical brief citing deterministic bars, indicators, patterns, signals, ML score, and `knowledge_sources` (logs to `ai_analysis_logs`; narrative only — never detects patterns or fabricates prices) |
+| `GET` | `/api/v1/analysis/logs` | List persisted `ai_analysis_logs` (`?symbol=`, `?limit=20`) |
+
+## 10. Planned Endpoints (Phase 6)
+
 - **Phase 6 (Paper Trading):** `GET /api/v1/paper/accounts`, `POST /api/v1/paper/orders`, `GET /api/v1/paper/positions`

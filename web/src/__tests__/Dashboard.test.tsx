@@ -181,6 +181,11 @@ describe("KESTREL Dashboard Components", () => {
     fireEvent.click(screen.getByRole("tab", { name: /rules/i }));
     expect(screen.getByText("Immutable Pattern Rules (1)")).toBeInTheDocument();
     expect(screen.getByText("Hammer")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /analysis/i }));
+    expect(screen.getByText("Calibrated ML Score")).toBeInTheDocument();
+    expect(screen.getByText("Grounded AI Brief")).toBeInTheDocument();
+    expect(screen.getByText("NARRATIVE ONLY")).toBeInTheDocument();
   });
 
   it("renders Phase 3 Walk-Forward Backtesting view and TopBar navigation", () => {

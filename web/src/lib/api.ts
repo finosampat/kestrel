@@ -35,6 +35,14 @@ import {
   StrategyProposal,
   StrategyProposalSchema,
 } from "@/types/learning";
+import {
+  GroundedBrief,
+  GroundedBriefSchema,
+  ModelScore,
+  ModelScoreSchema,
+  RegisteredModel,
+  RegisteredModelSchema,
+} from "@/types/models";
 import { z } from "zod";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api/v1";
@@ -211,6 +219,32 @@ export const kestrelApi = {
     apiFetch(`/strategies/proposals/${proposalId}/reject`, StrategyProposalSchema, {
       method: "POST",
       body: JSON.stringify({ reason }),
+    }),
+
+  getModels: (): Promise<RegisteredModel[]> =>
+    apiFetch("/models", z.array(RegisteredModelSchema)),
+
+  trainModel: (payload: {
+    symbols?: string[];
+    timeframe?: string;
+    limit?: number;
+    horizon_bars?: number;
+  } = {}): Promise<RegisteredModel> =>
+    apiFetch("/models/train", RegisteredModelSchema, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getModelScore: (symbol: string, timeframe = "1d"): Promise<ModelScore> =>
+    apiFetch(
+      `/models/score?symbol=${encodeURIComponent(symbol)}&timeframe=${encodeURIComponent(timeframe)}`,
+      ModelScoreSchema
+    ),
+
+  explainAnalysis: (symbol: string, timeframe = "1d", question = ""): Promise<GroundedBrief> =>
+    apiFetch("/analysis/explain", GroundedBriefSchema, {
+      method: "POST",
+      body: JSON.stringify({ symbol, timeframe, question }),
     }),
 
   loginDemo: async () => {

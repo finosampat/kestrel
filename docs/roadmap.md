@@ -40,13 +40,13 @@
   - `KES-401`: Compute `conditional_performance` buckets (pattern x 5 volatility/trend regimes) and `learning_metrics` across chronological splits.
   - `KES-402`: Build `/learning` page with conditional performance heatmap, TanStack hypothetical trade table, and human-in-the-loop `strategy_proposals` approval queue creating immutable `StrategyVersion`s.
 
-## Phase 5: ML Ranking & Grounded AI Analysis Layer (Next)
+## Phase 5: ML Ranking & Grounded AI Analysis Layer (Implemented)
 
 - **EPIC KES-500: Calibrated ML Scorer & Tool-Grounded Narrative**
   - `KES-501`: Train calibrated tabular classifiers on `feature_snapshots` with walk-forward OOS evaluation logged in `model_registry` / `model_evaluations`.
   - `KES-502`: Add grounded explanation assistant (`ai_analysis_logs`, `knowledge_sources`) strictly for narrative synthesis — never pattern detection or price fabrication.
 
-## Phase 6: Paper Trading & Production Hardening
+## Phase 6: Paper Trading & Production Hardening (Next)
 
 - **EPIC KES-600: Paper Execution & Live Provider Cutover**
   - `KES-601`: Implement paper accounts, order simulation, position mark-to-market, and trade ledger (`paper_accounts`, `paper_orders`, `paper_positions`, `simulated_trades`).

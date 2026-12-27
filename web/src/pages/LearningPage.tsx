@@ -72,6 +72,19 @@ export const LearningPage: React.FC = () => {
     queryFn: () => kestrelApi.getStrategyProposals("all"),
   });
 
+  const { data: registeredModels = [] } = useQuery({
+    queryKey: ["models"],
+    queryFn: () => kestrelApi.getModels(),
+  });
+
+  const trainModelMutation = useMutation({
+    mutationFn: () => kestrelApi.trainModel(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["models"] });
+      queryClient.invalidateQueries({ queryKey: ["model-score"] });
+    },
+  });
+
   const generateMutation = useMutation({
     mutationFn: () => kestrelApi.generateStrategyProposals(heatmap?.run_id ?? undefined),
     onSuccess: () => {
@@ -529,6 +542,67 @@ export const LearningPage: React.FC = () => {
           </div>
         </section>
       </div>
+
+      {/* Phase 5: Calibrated ML Model Registry & Walk-Forward Evaluations */}
+      <section className="rounded-lg border border-[#1E2B45] bg-[#0F172A] p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#00D4AA]">
+              Calibrated ML Model Registry (Walk-Forward L2 Logistic + Platt)
+            </h2>
+            <p className="text-[11px] text-[#AAB7C4]">
+              Chronological train / validation / out-of-sample evaluations. Used only for probabilistic ranking, never for pattern detection.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-7 gap-1 px-2.5 text-[11px]"
+            onClick={() => trainModelMutation.mutate()}
+            disabled={trainModelMutation.isPending}
+          >
+            <RefreshCw className={`h-3 w-3 ${trainModelMutation.isPending ? "animate-spin" : ""}`} />
+            {trainModelMutation.isPending ? "Training..." : "Train Walk-Forward Model"}
+          </Button>
+        </div>
+
+        {registeredModels.length === 0 ? (
+          <p className="text-xs text-[#AAB7C4]">No calibrated models registered yet.</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {(["train", "validation", "out_of_sample"] as const).map((splitKey) => {
+              const latest = registeredModels[0];
+              const ev = latest.evaluations[splitKey];
+              if (!ev) return null;
+              return (
+                <div
+                  key={splitKey}
+                  className="rounded-md border border-[#1E2B45] bg-[#111A2E] p-3 text-xs"
+                >
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="font-semibold uppercase tracking-wider text-slate-100">
+                      {splitKey.replace("_", " ")}
+                    </span>
+                    <Badge variant={splitKey === "out_of_sample" ? "teal" : "default"}>
+                      {latest.version} · n={ev.sample_size}
+                    </Badge>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-y-1 font-mono text-[11px]">
+                    <dt className="text-[#AAB7C4]">ROC-AUC</dt>
+                    <dd className="text-right text-[#00D4AA]">{ev.roc_auc.toFixed(3)}</dd>
+                    <dt className="text-[#AAB7C4]">Brier Score</dt>
+                    <dd className="text-right text-slate-100">{ev.brier_score.toFixed(4)}</dd>
+                    <dt className="text-[#AAB7C4]">Calibration ECE</dt>
+                    <dd className="text-right text-slate-100">{ev.ece.toFixed(4)}</dd>
+                    <dt className="text-[#AAB7C4]">Accuracy</dt>
+                    <dd className="text-right text-slate-100">{(ev.accuracy * 100).toFixed(1)}%</dd>
+                  </dl>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

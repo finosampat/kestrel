@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { RefreshCw, SlidersHorizontal } from "lucide-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Cpu, RefreshCw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { kestrelApi } from "@/lib/api";
@@ -12,6 +12,7 @@ import {
   PatternRule,
   TradingSignal,
 } from "@/types/market";
+import { GroundedBrief } from "@/types/models";
 
 interface RightAnalysisPanelProps {
   symbol: string;
@@ -33,10 +34,23 @@ export const RightAnalysisPanel: React.FC<RightAnalysisPanelProps> = ({
   isScanning,
 }) => {
   const queryClient = useQueryClient();
-  const { rightTab, setRightTab } = useDashboardStore();
+  const { rightTab, setRightTab, timeframe } = useDashboardStore();
   const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
   const [paramDraft, setParamDraft] = useState<string>("{}");
   const [versionNotes, setVersionNotes] = useState<string>("");
+  const [question, setQuestion] = useState<string>("");
+  const [groundedBrief, setGroundedBrief] = useState<GroundedBrief | null>(null);
+
+  const { data: modelScore } = useQuery({
+    queryKey: ["model-score", symbol, timeframe],
+    queryFn: () => kestrelApi.getModelScore(symbol, timeframe),
+    enabled: rightTab === "analysis" && Boolean(symbol),
+  });
+
+  const explainMutation = useMutation({
+    mutationFn: () => kestrelApi.explainAnalysis(symbol, timeframe, question),
+    onSuccess: (data) => setGroundedBrief(data),
+  });
 
   const createVersionMutation = useMutation({
     mutationFn: async ({
@@ -219,6 +233,115 @@ export const RightAnalysisPanel: React.FC<RightAnalysisPanelProps> = ({
                 ))}
               </dl>
             </div>
+            {/* Phase 5: Calibrated ML Ranking Score */}
+            <div className="rounded-md border border-[#1E2B45] bg-[#111A2E] p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Cpu className="h-3.5 w-3.5 text-[#00D4AA]" />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-100">
+                    Calibrated ML Score
+                  </span>
+                </div>
+                {modelScore && (
+                  <Badge variant="teal">{modelScore.model_version}</Badge>
+                )}
+              </div>
+              {modelScore ? (
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-[11px] text-[#AAB7C4]">Follow-through Prob.</span>
+                    <span className="font-mono text-lg font-bold text-[#00D4AA]">
+                      {(modelScore.calibrated_probability * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="space-y-1 border-t border-[#1E2B45] pt-2">
+                    <div className="text-[10px] uppercase tracking-wider text-[#AAB7C4]">
+                      Top Feature Drivers
+                    </div>
+                    {modelScore.top_drivers.slice(0, 4).map((d) => (
+                      <div key={d.feature} className="flex items-center justify-between font-mono text-[10px]">
+                        <span className="text-[#AAB7C4]">{d.feature}</span>
+                        <span className={d.contribution >= 0 ? "text-[#16C784]" : "text-[#EA3943]"}>
+                          {d.contribution >= 0 ? "+" : ""}
+                          {d.contribution.toFixed(3)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-[#AAB7C4]/90">{modelScore.disclaimer}</p>
+                </div>
+              ) : (
+                <p className="text-[11px] text-[#AAB7C4]">Loading calibrated score...</p>
+              )}
+            </div>
+
+            {/* Phase 5: Tool-Grounded AI Brief */}
+            <div className="rounded-md border border-[#1E2B45] bg-[#111A2E] p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-[#00D4AA]" />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-100">
+                    Grounded AI Brief
+                  </span>
+                </div>
+                <Badge variant="amber">NARRATIVE ONLY</Badge>
+              </div>
+              <div className="flex flex-col gap-2">
+                <input
+                  type="text"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder="Optional research question..."
+                  className="w-full rounded border border-[#1E2B45] bg-[#0B1220] px-2 py-1.5 text-[11px] text-slate-100 placeholder:text-[#AAB7C4]/60 focus:border-[#00D4AA] focus:outline-none"
+                />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="w-full text-[11px]"
+                  onClick={() => explainMutation.mutate()}
+                  disabled={explainMutation.isPending}
+                >
+                  <Sparkles className="mr-1.5 h-3 w-3" />
+                  {explainMutation.isPending ? "Synthesizing..." : "Generate Grounded Brief"}
+                </Button>
+                {groundedBrief && groundedBrief.symbol === symbol && (
+                  <div className="mt-1 space-y-2 border-t border-[#1E2B45] pt-2 text-[11px]">
+                    <p className="leading-relaxed text-slate-100">{groundedBrief.summary}</p>
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase text-[#16C784]">
+                        Bullish Confluence
+                      </div>
+                      <ul className="mt-0.5 list-disc pl-4 text-[10px] text-[#AAB7C4]">
+                        {groundedBrief.bullish_factors.slice(0, 3).map((f, idx) => (
+                          <li key={idx}>{f}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase text-[#EA3943]">
+                        Bearish Risks
+                      </div>
+                      <ul className="mt-0.5 list-disc pl-4 text-[10px] text-[#AAB7C4]">
+                        {groundedBrief.bearish_risks.slice(0, 3).map((r, idx) => (
+                          <li key={idx}>{r}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {groundedBrief.citations.map((c) => (
+                        <span
+                          key={c.title}
+                          className="rounded border border-[#1E2B45] bg-[#0B1220] px-1.5 py-0.5 text-[9px] text-[#AAB7C4]"
+                        >
+                          {c.title}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
             <p className="rounded border border-[#F0B44D]/30 bg-[#F0B44D]/10 p-2.5 text-[11px] text-[#F0B44D]">
               All candlestick detections and technical indicators are strictly deterministic (no LLM
               pattern detection). Historical/simulated signals are never guaranteed results.
