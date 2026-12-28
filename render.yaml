@@ -4,7 +4,7 @@ services:
     runtime: docker
     rootDir: api
     dockerfilePath: ./Dockerfile
-    plan: starter
+    plan: free
     healthCheckPath: /api/v1/health
     envVars:
       - key: APP_ENV
@@ -33,10 +33,10 @@ services:
 
   - type: redis
     name: kestrel-redis
-    plan: starter
+    plan: free
     ipAllowList: []
 
 databases:
   - name: kestrel-db
-    plan: basic-256mb
+    plan: free
     postgresMajorVersion: "16"
