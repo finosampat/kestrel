@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import {
   ColorType,
   CrosshairMode,
@@ -36,6 +37,36 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
 
   const [hovered, setHovered] = useState<Candle | null>(null);
 
+  const resetChartView = useCallback(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.priceScale("right").applyOptions({ autoScale: true });
+    chart.priceScale("volume").applyOptions({ autoScale: true });
+    chart.timeScale().fitContent();
+  }, []);
+
+  const priceBounds = useMemo(() => {
+    if (bars.length === 0) return null;
+    let minLow = bars[0].low;
+    let maxHigh = bars[0].high;
+    for (const b of bars) {
+      if (b.low < minLow) minLow = b.low;
+      if (b.high > maxHigh) maxHigh = b.high;
+    }
+    return { min: minLow, max: maxHigh };
+  }, [bars]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        resetChartView();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [resetChartView]);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -57,11 +88,15 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
       },
       rightPriceScale: {
         borderColor: "#1E2B45",
+        autoScale: true,
+        scaleMargins: { top: 0.08, bottom: 0.22 },
       },
       timeScale: {
         borderColor: "#1E2B45",
         timeVisible: true,
         secondsVisible: false,
+        lockVisibleTimeRangeOnResize: true,
+        rightOffset: 4,
       },
       width: el.clientWidth || 800,
       height: el.clientHeight || 460,
@@ -81,6 +116,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
       priceScaleId: "volume",
     });
     chart.priceScale("volume").applyOptions({
+      autoScale: true,
       scaleMargins: { top: 0.8, bottom: 0 },
     });
 
@@ -90,10 +126,12 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
 
     const ro = new ResizeObserver(() => {
       if (containerRef.current && chartRef.current) {
-        chartRef.current.applyOptions({
-          width: containerRef.current.clientWidth,
-          height: containerRef.current.clientHeight,
-        });
+        const nextW = containerRef.current.clientWidth;
+        const nextH = containerRef.current.clientHeight;
+        if (nextW > 0 && nextH > 0) {
+          chartRef.current.applyOptions({ width: nextW, height: nextH });
+          chartRef.current.priceScale("right").applyOptions({ autoScale: true });
+        }
       }
     });
     ro.observe(el);
@@ -143,6 +181,8 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
       }
     };
     chart.subscribeCrosshairMove(handleCrosshair);
+    chart.priceScale("right").applyOptions({ autoScale: true });
+    chart.priceScale("volume").applyOptions({ autoScale: true });
     chart.timeScale().fitContent();
 
     return () => {
@@ -262,11 +302,28 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
             </span>
           </>
         )}
+        <div className="ml-auto flex items-center gap-2">
+          {priceBounds && (
+            <span className="hidden text-[10px] text-[#AAB7C4]/80 sm:inline">
+              Range {formatPrice(priceBounds.min)}–{formatPrice(priceBounds.max)}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={resetChartView}
+            title="Reset chart X & Y scale to min/max (Alt+R)"
+            aria-label="Reset chart scale"
+            className="inline-flex items-center gap-1 rounded border border-[#1E2B45] bg-[#0B1220] px-2 py-0.5 font-sans text-[11px] font-medium text-[#AAB7C4] transition-colors hover:border-[#00D4AA]/60 hover:text-[#00D4AA]"
+          >
+            <RotateCcw className="h-3 w-3" />
+            <span>Reset</span>
+          </button>
+        </div>
       </div>
 
       <div
         ref={containerRef}
-        className="h-[440px] w-full flex-1 min-h-[360px]"
+        className="w-full flex-1 min-h-[280px] sm:min-h-[360px]"
         data-testid="candlestick-chart-container"
       />
     </div>
