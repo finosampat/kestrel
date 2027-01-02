@@ -71,3 +71,48 @@ def test_backtester_rejects_invalid_split_ratios() -> None:
 
     with pytest.raises(ValueError, match="sum to 1.0"):
         run_walk_forward_backtest({"AAPL": bars}, timeframe="1d", config=bad_cfg)
+
+
+def test_confluence_filters_regime_gating_and_dynamic_stops() -> None:
+    provider = DeterministicSimulatedProvider()
+    bars_map = {
+        "AAPL": provider.generate_bars_sync("AAPL", "1d", limit=180),
+        "MSFT": provider.generate_bars_sync("MSFT", "1d", limit=180),
+        "NVDA": provider.generate_bars_sync("NVDA", "1d", limit=180),
+    }
+
+    baseline = run_walk_forward_backtest(
+        bars_map,
+        timeframe="1d",
+        config=BacktestConfig(stop_atr_mult=1.5, target_atr_mult=3.0),
+    )
+    filtered = run_walk_forward_backtest(
+        bars_map,
+        timeframe="1d",
+        config=BacktestConfig(
+            stop_atr_mult=1.5,
+            target_atr_mult=1.75,
+            require_trend_alignment=True,
+            use_rsi_filter=True,
+            min_adx=15.0,
+            min_rvol=1.0,
+            allowed_regimes=("low_vol_up", "high_vol_up", "low_vol_down", "high_vol_down"),
+            breakeven_r=1.0,
+            trailing_stop_atr_mult=1.25,
+        ),
+    )
+
+    assert len(filtered.trades) <= len(baseline.trades)
+    assert filtered.config_snapshot["require_trend_alignment"] is True
+    assert filtered.config_snapshot["breakeven_r"] == 1.0
+    assert filtered.config_snapshot["trailing_stop_atr_mult"] == 1.25
+    for t in filtered.trades:
+        assert t.regime_bucket != "sideways"
+        assert t.exit_reason in {
+            "target",
+            "stop_loss",
+            "breakeven_stop",
+            "trailing_stop",
+            "max_hold",
+            "split_end",
+        }

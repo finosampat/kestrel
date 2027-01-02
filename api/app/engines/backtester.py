@@ -40,6 +40,13 @@ class BacktestConfig:
     train_ratio: float = 0.60
     validation_ratio: float = 0.20
     oos_ratio: float = 0.20
+    require_trend_alignment: bool = False
+    min_adx: float = 0.0
+    min_rvol: float = 0.0
+    use_rsi_filter: bool = False
+    allowed_regimes: tuple[str, ...] | None = None
+    breakeven_r: float = 0.0
+    trailing_stop_atr_mult: float = 0.0
     enabled_pattern_slugs: set[str] | None = None
     rule_params: dict[str, dict[str, float]] | None = None
 
@@ -57,6 +64,10 @@ class BacktestConfig:
             raise ValueError("slippage_bps and commission_bps must be >= 0")
         if self.max_hold_bars < 1:
             raise ValueError("max_hold_bars must be >= 1")
+        if self.min_adx < 0 or self.min_rvol < 0:
+            raise ValueError("min_adx and min_rvol must be >= 0")
+        if self.breakeven_r < 0 or self.trailing_stop_atr_mult < 0:
+            raise ValueError("breakeven_r and trailing_stop_atr_mult must be >= 0")
 
 
 @dataclass(frozen=True)
@@ -220,6 +231,49 @@ def _apply_slippage(price: float, side: str, slippage_bps: float) -> float:
     return max(0.01, price * (1.0 - mult))
 
 
+def _passes_entry_filters(
+    sig: GeneratedSignal,
+    bar: CandleDTO,
+    ind: object | None,
+    config: BacktestConfig,
+) -> bool:
+    """Apply strictly causal confluence and regime filters using only data at signal bar."""
+    if config.require_trend_alignment:
+        ema_9 = getattr(ind, "ema_9", None) if ind is not None else None
+        ema_21 = getattr(ind, "ema_21", None) if ind is not None else None
+        if ema_9 is None or ema_21 is None:
+            return False
+        if sig.direction == "bullish" and ema_9 <= ema_21:
+            return False
+        if sig.direction == "bearish" and ema_9 >= ema_21:
+            return False
+
+    if config.min_adx > 0:
+        adx = getattr(ind, "adx_14", None) if ind is not None else None
+        if adx is None or adx < config.min_adx:
+            return False
+
+    if config.min_rvol > 0:
+        rvol = getattr(ind, "relative_volume", None) if ind is not None else None
+        if rvol is None or rvol < config.min_rvol:
+            return False
+
+    if config.use_rsi_filter:
+        rsi = getattr(ind, "rsi_14", None) if ind is not None else None
+        if rsi is not None:
+            if sig.direction == "bullish" and rsi > 68.0:
+                return False
+            if sig.direction == "bearish" and rsi < 32.0:
+                return False
+
+    if config.allowed_regimes:
+        regime_bucket, _ = classify_regime(ind, float(bar.close))  # type: ignore[arg-type]
+        if regime_bucket not in config.allowed_regimes:
+            return False
+
+    return True
+
+
 def _simulate_symbol_split(
     bars: list[CandleDTO],
     window: SplitWindow,
@@ -243,6 +297,7 @@ def _simulate_symbol_split(
         hits,
         stop_atr_mult=config.stop_atr_mult,
         target_atr_mult=config.target_atr_mult,
+        min_rr=0.0,
     )
 
     # Map bar index -> highest-confidence qualifying signal on that bar
@@ -252,6 +307,9 @@ def _simulate_symbol_split(
         if idx < window.start_idx or idx >= window.end_idx - 1:
             continue
         if sig.confidence < config.min_confidence:
+            continue
+        ind_at_idx = indicators[idx] if idx < len(indicators) else None
+        if not _passes_entry_filters(sig, visible_bars[idx], ind_at_idx, config):
             continue
         prev = signal_by_bar.get(idx)
         if prev is None or sig.confidence > prev.confidence:
@@ -287,6 +345,12 @@ def _simulate_symbol_split(
                 stop_px = entry_px + stop_dist
                 target_px = max(0.01, entry_px - target_dist)
 
+            initial_stop_px = stop_px
+            risk = max(abs(entry_px - initial_stop_px), 0.01)
+            stop_mode = "stop_loss"
+            peak_high = entry_px
+            trough_low = entry_px
+
             notional = equity * config.position_size_pct
             shares = notional / max(entry_px, 0.01)
             entry_comm = notional * (config.commission_bps / 10_000.0)
@@ -306,7 +370,7 @@ def _simulate_symbol_split(
                     if hit_stop:
                         exit_px = _apply_slippage(stop_px, "sell", config.slippage_bps)
                         exit_idx = j
-                        exit_reason = "stop_loss"
+                        exit_reason = stop_mode
                         break
                     if hit_target:
                         exit_px = _apply_slippage(target_px, "sell", config.slippage_bps)
@@ -319,7 +383,7 @@ def _simulate_symbol_split(
                     if hit_stop:
                         exit_px = _apply_slippage(stop_px, "buy", config.slippage_bps)
                         exit_idx = j
-                        exit_reason = "stop_loss"
+                        exit_reason = stop_mode
                         break
                     if hit_target:
                         exit_px = _apply_slippage(target_px, "buy", config.slippage_bps)
@@ -343,6 +407,42 @@ def _simulate_symbol_split(
                     exit_reason = "split_end"
                     break
 
+                # Causal end-of-bar stop ratcheting (takes effect starting bar j + 1)
+                if is_long:
+                    peak_high = max(peak_high, hi)
+                    if config.breakeven_r > 0 and hi >= entry_px + risk * config.breakeven_r:
+                        if entry_px > stop_px:
+                            stop_px = entry_px
+                            stop_mode = "breakeven_stop"
+                    if config.trailing_stop_atr_mult > 0:
+                        ind_j = indicators[j] if j < len(indicators) else None
+                        atr_j = (
+                            ind_j.atr_14
+                            if (ind_j is not None and ind_j.atr_14)
+                            else max(hi - lo, entry_px * 0.015)
+                        )
+                        trail_px = peak_high - atr_j * config.trailing_stop_atr_mult
+                        if trail_px > stop_px:
+                            stop_px = trail_px
+                            stop_mode = "trailing_stop"
+                else:
+                    trough_low = min(trough_low, lo)
+                    if config.breakeven_r > 0 and lo <= entry_px - risk * config.breakeven_r:
+                        if entry_px < stop_px:
+                            stop_px = entry_px
+                            stop_mode = "breakeven_stop"
+                    if config.trailing_stop_atr_mult > 0:
+                        ind_j = indicators[j] if j < len(indicators) else None
+                        atr_j = (
+                            ind_j.atr_14
+                            if (ind_j is not None and ind_j.atr_14)
+                            else max(hi - lo, entry_px * 0.015)
+                        )
+                        trail_px = trough_low + atr_j * config.trailing_stop_atr_mult
+                        if trail_px < stop_px:
+                            stop_px = trail_px
+                            stop_mode = "trailing_stop"
+
                 j += 1
 
             exit_bar = visible_bars[exit_idx]
@@ -357,7 +457,7 @@ def _simulate_symbol_split(
 
             ind_at_sig = indicators[i] if i < len(indicators) else None
             regime_bucket, regime_label = classify_regime(ind_at_sig, float(bar.close))
-            r_mult = compute_r_multiple(sig.direction, entry_px, exit_px, stop_px)
+            r_mult = compute_r_multiple(sig.direction, entry_px, exit_px, initial_stop_px)
 
             trades.append(
                 SimulatedBacktestTrade(
@@ -600,5 +700,12 @@ def run_walk_forward_backtest(
             "train_ratio": cfg.train_ratio,
             "validation_ratio": cfg.validation_ratio,
             "oos_ratio": cfg.oos_ratio,
+            "require_trend_alignment": cfg.require_trend_alignment,
+            "min_adx": cfg.min_adx,
+            "min_rvol": cfg.min_rvol,
+            "use_rsi_filter": cfg.use_rsi_filter,
+            "allowed_regimes": list(cfg.allowed_regimes) if cfg.allowed_regimes else None,
+            "breakeven_r": cfg.breakeven_r,
+            "trailing_stop_atr_mult": cfg.trailing_stop_atr_mult,
         },
     )

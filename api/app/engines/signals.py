@@ -38,6 +38,7 @@ def generate_signals(
     hits: list[PatternHit],
     stop_atr_mult: float = 1.5,
     target_atr_mult: float = 3.0,
+    min_rr: float = 1.5,
 ) -> list[GeneratedSignal]:
     signals: list[GeneratedSignal] = []
 
@@ -51,17 +52,22 @@ def generate_signals(
         entry = float(bar.close)
         atr = (ind.atr_14 if ind and ind.atr_14 else max(float(bar.high) - float(bar.low), entry * 0.015))
         stop_dist = max(atr * stop_atr_mult, entry * 0.005)
-        target_dist = max(atr * target_atr_mult, stop_dist * 1.5)
+        if min_rr > 0:
+            target_dist = max(atr * target_atr_mult, stop_dist * min_rr)
+        else:
+            target_dist = max(atr * target_atr_mult, entry * 0.005)
 
         if hit.direction == "bullish":
             stop_loss = max(0.01, min(float(bar.low) - atr * 0.25, entry - stop_dist))
             risk = max(entry - stop_loss, 0.01)
-            target_price = entry + max(target_dist, risk * 2.0)
+            eff_target_dist = max(target_dist, risk * min_rr) if min_rr > 0 else target_dist
+            target_price = entry + eff_target_dist
             rr = (target_price - entry) / risk
         else:
             stop_loss = max(float(bar.high) + atr * 0.25, entry + stop_dist)
             risk = max(stop_loss - entry, 0.01)
-            target_price = max(0.01, entry - max(target_dist, risk * 2.0))
+            eff_target_dist = max(target_dist, risk * min_rr) if min_rr > 0 else target_dist
+            target_price = max(0.01, entry - eff_target_dist)
             rr = (entry - target_price) / risk
 
         # Deterministic confluence adjustment from RSI, RVOL, and EMA alignment

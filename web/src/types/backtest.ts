@@ -115,4 +115,11 @@ export interface BacktestCreatePayload {
   train_ratio: number;
   validation_ratio: number;
   oos_ratio: number;
+  require_trend_alignment?: boolean;
+  min_adx?: number;
+  min_rvol?: number;
+  use_rsi_filter?: boolean;
+  allowed_regimes?: string[] | null;
+  breakeven_r?: number;
+  trailing_stop_atr_mult?: number;
 }

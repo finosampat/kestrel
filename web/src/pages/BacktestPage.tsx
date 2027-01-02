@@ -10,6 +10,16 @@ import { TIMEFRAMES } from "@/types/market";
 
 const CORE_TICKERS = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA"];
 
+const REGIME_OPTIONS = [
+  { key: "low_vol_up", label: "Low Vol Up" },
+  { key: "high_vol_up", label: "High Vol Up" },
+  { key: "low_vol_down", label: "Low Vol Down" },
+  { key: "high_vol_down", label: "High Vol Down" },
+  { key: "sideways", label: "Sideways" },
+] as const;
+
+const ALL_REGIME_KEYS = REGIME_OPTIONS.map((r) => r.key);
+
 const SPLIT_LABELS: Record<string, { label: string; badge: string }> = {
   train: { label: "Train (60%)", badge: "In-Sample" },
   validation: { label: "Validation (20%)", badge: "Selection" },
@@ -26,6 +36,14 @@ export const BacktestPage: React.FC = () => {
   const [stopAtrMult, setStopAtrMult] = useState<number>(1.5);
   const [targetAtrMult, setTargetAtrMult] = useState<number>(3.0);
   const [maxHoldBars, setMaxHoldBars] = useState<number>(10);
+  const [minConfidence, setMinConfidence] = useState<number>(0.55);
+  const [requireTrendAlignment, setRequireTrendAlignment] = useState<boolean>(false);
+  const [useRsiFilter, setUseRsiFilter] = useState<boolean>(false);
+  const [minAdx, setMinAdx] = useState<number>(0);
+  const [minRvol, setMinRvol] = useState<number>(0);
+  const [allowedRegimes, setAllowedRegimes] = useState<string[]>([...ALL_REGIME_KEYS]);
+  const [breakevenR, setBreakevenR] = useState<number>(0);
+  const [trailingStopAtrMult, setTrailingStopAtrMult] = useState<number>(0);
   const [tradeSplitFilter, setTradeSplitFilter] = useState<string>("all");
 
   const { data: strategies = [] } = useQuery({
@@ -71,10 +89,20 @@ export const BacktestPage: React.FC = () => {
         stop_atr_mult: stopAtrMult,
         target_atr_mult: targetAtrMult,
         max_hold_bars: maxHoldBars,
-        min_confidence: 0.55,
+        min_confidence: minConfidence,
         train_ratio: 0.6,
         validation_ratio: 0.2,
         oos_ratio: 0.2,
+        require_trend_alignment: requireTrendAlignment,
+        min_adx: minAdx,
+        min_rvol: minRvol,
+        use_rsi_filter: useRsiFilter,
+        allowed_regimes:
+          allowedRegimes.length > 0 && allowedRegimes.length < ALL_REGIME_KEYS.length
+            ? allowedRegimes
+            : null,
+        breakeven_r: breakevenR,
+        trailing_stop_atr_mult: trailingStopAtrMult,
       }),
     onSuccess: (created: BacktestRun) => {
       setSelectedRunId(created.id);
@@ -88,6 +116,39 @@ export const BacktestPage: React.FC = () => {
     setSelectedSymbols((prev) =>
       prev.includes(ticker) ? prev.filter((t) => t !== ticker) : [...prev, ticker]
     );
+  };
+
+  const toggleRegime = (regimeKey: string) => {
+    setAllowedRegimes((prev) =>
+      prev.includes(regimeKey) ? prev.filter((r) => r !== regimeKey) : [...prev, regimeKey]
+    );
+  };
+
+  const applyHighConfluencePreset = () => {
+    setStopAtrMult(1.5);
+    setTargetAtrMult(1.75);
+    setMinConfidence(0.6);
+    setRequireTrendAlignment(true);
+    setUseRsiFilter(true);
+    setMinAdx(15);
+    setMinRvol(1.1);
+    setAllowedRegimes(["low_vol_up", "high_vol_up", "low_vol_down", "high_vol_down"]);
+    setBreakevenR(1.0);
+    setTrailingStopAtrMult(1.25);
+  };
+
+  const resetDefaults = () => {
+    setStopAtrMult(1.5);
+    setTargetAtrMult(3.0);
+    setMaxHoldBars(10);
+    setMinConfidence(0.55);
+    setRequireTrendAlignment(false);
+    setUseRsiFilter(false);
+    setMinAdx(0);
+    setMinRvol(0);
+    setAllowedRegimes([...ALL_REGIME_KEYS]);
+    setBreakevenR(0);
+    setTrailingStopAtrMult(0);
   };
 
   const renderSplitCard = (key: "train" | "validation" | "out_of_sample", rep?: SplitReport) => {
@@ -271,13 +332,147 @@ export const BacktestPage: React.FC = () => {
               <label className="text-[11px] text-[#AAB7C4]">Target ATR Mult</label>
               <input
                 type="number"
-                min={1}
+                min={0.5}
                 max={10}
                 step={0.25}
                 value={targetAtrMult}
                 onChange={(e) => setTargetAtrMult(Number(e.target.value))}
                 className="mt-1 w-full rounded border border-[#1E2B45] bg-[#0B1220] px-2 py-1.5 font-mono text-xs text-slate-100"
               />
+            </div>
+          </div>
+
+          {/* Confluence & Regime Filters */}
+          <div className="space-y-2 rounded border border-[#1E2B45] bg-[#0B1220]/70 p-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#00D4AA]">
+                Confluence & Regime Filters
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={applyHighConfluencePreset}
+                  className="text-[10px] font-medium text-[#00D4AA] hover:underline"
+                >
+                  Preset
+                </button>
+                <button
+                  type="button"
+                  onClick={resetDefaults}
+                  className="text-[10px] text-[#AAB7C4] hover:text-slate-100"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between gap-2 text-[11px] text-slate-200 cursor-pointer">
+              <span>EMA(9/21) Trend Alignment</span>
+              <input
+                type="checkbox"
+                checked={requireTrendAlignment}
+                onChange={(e) => setRequireTrendAlignment(e.target.checked)}
+                className="accent-[#00D4AA]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-2 text-[11px] text-slate-200 cursor-pointer">
+              <span>RSI Exhaustion Guard (32–68)</span>
+              <input
+                type="checkbox"
+                checked={useRsiFilter}
+                onChange={(e) => setUseRsiFilter(e.target.checked)}
+                className="accent-[#00D4AA]"
+              />
+            </label>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              <div>
+                <label className="text-[10px] text-[#AAB7C4]">Min Conf</label>
+                <input
+                  type="number"
+                  min={0.45}
+                  max={0.95}
+                  step={0.05}
+                  value={minConfidence}
+                  onChange={(e) => setMinConfidence(Number(e.target.value))}
+                  className="mt-0.5 w-full rounded border border-[#1E2B45] bg-[#0B1220] px-1.5 py-1 font-mono text-[11px] text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-[#AAB7C4]">Min ADX</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={60}
+                  step={1}
+                  value={minAdx}
+                  onChange={(e) => setMinAdx(Number(e.target.value))}
+                  className="mt-0.5 w-full rounded border border-[#1E2B45] bg-[#0B1220] px-1.5 py-1 font-mono text-[11px] text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-[#AAB7C4]">Min RVOL</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={5}
+                  step={0.1}
+                  value={minRvol}
+                  onChange={(e) => setMinRvol(Number(e.target.value))}
+                  className="mt-0.5 w-full rounded border border-[#1E2B45] bg-[#0B1220] px-1.5 py-1 font-mono text-[11px] text-slate-100"
+                />
+              </div>
+            </div>
+
+            <div>
+              <span className="text-[10px] text-[#AAB7C4]">Allowed Regimes</span>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {REGIME_OPTIONS.map((reg) => {
+                  const active = allowedRegimes.includes(reg.key);
+                  return (
+                    <button
+                      key={reg.key}
+                      type="button"
+                      onClick={() => toggleRegime(reg.key)}
+                      className={`rounded px-1.5 py-0.5 text-[10px] transition-colors ${
+                        active
+                          ? "bg-[#00D4AA]/15 text-[#00D4AA] border border-[#00D4AA]/40"
+                          : "bg-[#0B1220] text-[#AAB7C4] border border-[#1E2B45] hover:text-slate-100"
+                      }`}
+                    >
+                      {reg.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[#1E2B45]/70">
+              <div>
+                <label className="text-[10px] text-[#AAB7C4]">Breakeven (R)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={5}
+                  step={0.25}
+                  value={breakevenR}
+                  onChange={(e) => setBreakevenR(Number(e.target.value))}
+                  className="mt-0.5 w-full rounded border border-[#1E2B45] bg-[#0B1220] px-1.5 py-1 font-mono text-[11px] text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-[#AAB7C4]">Trail Stop (ATR)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={5}
+                  step={0.25}
+                  value={trailingStopAtrMult}
+                  onChange={(e) => setTrailingStopAtrMult(Number(e.target.value))}
+                  className="mt-0.5 w-full rounded border border-[#1E2B45] bg-[#0B1220] px-1.5 py-1 font-mono text-[11px] text-slate-100"
+                />
+              </div>
             </div>
           </div>
 

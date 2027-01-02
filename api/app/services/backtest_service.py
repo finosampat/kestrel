@@ -242,6 +242,13 @@ async def execute_backtest_run(
     train_ratio: float = 0.60,
     validation_ratio: float = 0.20,
     oos_ratio: float = 0.20,
+    require_trend_alignment: bool = False,
+    min_adx: float = 0.0,
+    min_rvol: float = 0.0,
+    use_rsi_filter: bool = False,
+    allowed_regimes: list[str] | None = None,
+    breakeven_r: float = 0.0,
+    trailing_stop_atr_mult: float = 0.0,
 ) -> dict:
     # Resolve strategy version (defaulting to latest version of default strategy)
     if strategy_version_id is not None:
@@ -295,6 +302,13 @@ async def execute_backtest_run(
         train_ratio=train_ratio,
         validation_ratio=validation_ratio,
         oos_ratio=oos_ratio,
+        require_trend_alignment=require_trend_alignment,
+        min_adx=min_adx,
+        min_rvol=min_rvol,
+        use_rsi_filter=use_rsi_filter,
+        allowed_regimes=tuple(allowed_regimes) if allowed_regimes else None,
+        breakeven_r=breakeven_r,
+        trailing_stop_atr_mult=trailing_stop_atr_mult,
         enabled_pattern_slugs=enabled_slugs,
         rule_params=rule_params,
     )

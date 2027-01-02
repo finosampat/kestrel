@@ -41,6 +41,13 @@ class BacktestCreateRequest(BaseModel):
     train_ratio: float = Field(default=0.60, gt=0, lt=1)
     validation_ratio: float = Field(default=0.20, gt=0, lt=1)
     oos_ratio: float = Field(default=0.20, gt=0, lt=1)
+    require_trend_alignment: bool = Field(default=False)
+    min_adx: float = Field(default=0.0, ge=0.0, le=100.0)
+    min_rvol: float = Field(default=0.0, ge=0.0, le=10.0)
+    use_rsi_filter: bool = Field(default=False)
+    allowed_regimes: list[str] | None = Field(default=None)
+    breakeven_r: float = Field(default=0.0, ge=0.0, le=10.0)
+    trailing_stop_atr_mult: float = Field(default=0.0, ge=0.0, le=10.0)
 
 
 @router.get("/strategies")
@@ -94,6 +101,13 @@ async def post_backtest(
             train_ratio=payload.train_ratio,
             validation_ratio=payload.validation_ratio,
             oos_ratio=payload.oos_ratio,
+            require_trend_alignment=payload.require_trend_alignment,
+            min_adx=payload.min_adx,
+            min_rvol=payload.min_rvol,
+            use_rsi_filter=payload.use_rsi_filter,
+            allowed_regimes=payload.allowed_regimes,
+            breakeven_r=payload.breakeven_r,
+            trailing_stop_atr_mult=payload.trailing_stop_atr_mult,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
